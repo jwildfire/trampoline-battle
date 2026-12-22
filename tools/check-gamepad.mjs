@@ -165,6 +165,33 @@ async function run(engine, base) {
       const r0 = await page.evaluate(() => window.__tb.G.round);
       await tap(page, 1, VIEW);
       check('View skips to the next level', await page.evaluate(r0 => window.__tb.G.round === r0 + 1, r0));
+      // a knockout rumbles the controller of the fighter who fell
+      await waitPhase(page, 'live');
+      await page.evaluate(() => { window.__rumbles.length = 0; const r = window.__tb.getRags().find(r => r.team === 1 && r.active && !r.lost); const dy = 585 - r.p.pelvis.y; for (const p of r.list) { p.y += dy; p.py += dy; } });
+      await wait(page, 300);
+      const rum = await page.evaluate(() => window.__rumbles.slice());
+      check('knockout rumbles Blue\'s controller only', rum.length > 0 && rum.every(r => r[0] === 1), JSON.stringify(rum[0] || null));
+      await page.evaluate(() => { window.__tb.settings.rumble = false; window.__rumbles.length = 0; const r = window.__tb.getRags().find(r => r.team === 0 && r.active && !r.lost); const dy = 585 - r.p.pelvis.y; for (const p of r.list) { p.y += dy; p.py += dy; } });
+      await wait(page, 300);
+      check('rumble off in settings: no rumble', await page.evaluate(() => window.__rumbles.length === 0));
+      // unplugging mid-round pauses
+      await page.evaluate(() => window.__padUnplug(1));
+      await wait(page, 150);
+      check('unplugging a controller mid-round pauses', await page.evaluate(() => window.__tb.G.paused));
+      check('unplug toast', /Controller 2 unplugged: paused/.test(await toast(page)), await toast(page));
+      await shot(page, 'unplugged');
+      await tap(page, 0, START);
+      check('Start resumes after the unplug', await page.evaluate(() => !window.__tb.G.paused));
+      // the key card shows the controller
+      await page.evaluate(() => { window.__tb.settings.more = true; window.__tb.openMenu(); });
+      await wait(page, 150);
+      check('key card shows the controller layout', await page.evaluate(() => getComputedStyle(document.querySelector('#padCard')).display !== 'none' && /A.*jump/.test(document.querySelector('#padCard').textContent)));
+      check('rumble switch shows once a controller is seen', await page.evaluate(() => !document.querySelector('#rumbleField').hidden));
+      await page.evaluate(() => document.querySelector('#padCard').scrollIntoView());
+      await shot(page, 'key-card');
+      // a key press brings the keyboard look back
+      await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
+      check('a key press shows the touch pads and key cards again', await page.evaluate(() => !document.body.classList.contains('gp') && getComputedStyle(document.querySelector('#padCard')).display === 'none'));
       await page.close();
     }
   } catch (e) {

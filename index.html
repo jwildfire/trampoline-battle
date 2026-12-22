@@ -1245,6 +1245,7 @@ function punch(r, strength, extra = 0, words = null, wdef = null) {
     if (wdef && wdef.quake) { const bd = bedUnder(hit.p.pelvis.x, hit.p.pelvis.y); if (bd) for (const d of bd.disp) { const dd = Math.abs(d.x - hit.p.pelvis.x); if (dd < 200) d.v += (1 - dd / 200) * 700; } fx.rings.push({ x: hit.p.pelvis.x, y: bd ? bd.y : hit.p.pelvis.y, R: 200, t: 0 }); shake(10); }
     pushBody(r, -r.face * 60, 0);
     const big = strength * mega * r.def.punch;
+    if (big >= 1.4) { rumble(hit.team, .55, .8, 170, hit.pl); rumble(r.team, .2, .45, 90, r.pl); }
     pop(words ? pick(words) : mega > 1 ? 'MEGA POW!' : r.kind === 'monkey' ? pick(['SLAP!', 'OOK!', 'BONK!']) : pick(['POW!', 'BAM!', 'WHAM!', 'BONK!', 'THWACK!']), hx + r.face * 10, hy - 20, tc(r.team), 18 + 10 * Math.min(big, 2));
     sfx.punch(clamp(big / 2, .3, 1));
     shake(2 + 4 * Math.min(big, 2));
@@ -1551,6 +1552,7 @@ function give(t, kind, why) {
 function loseBody(r, cause) {
   if (r.lost || r.kin || G.phase === 'menu' || G.phase === 'over') return;
   r.lost = true; r.lostT = 0; r.move = 0; r.slam = false;
+  if (!r.npc) rumble(r.team, 1, 1, 380, r.pl);
   const p = r.p.pelvis;
   const word = cause === 'wall' ? 'ZAP!' : cause === 'zap' ? 'ZAPPED!' : cause === 'space' ? 'BYE!' : cause === 'lava' ? 'SIZZLE!' : cause === 'water' ? 'SPLASH!' : level.groundWord || pick(['SPLAT!', 'KER-SPLAT!', 'FLOMP!']);
   pop(word, G.eng ? p.x : clamp(p.x, 70, W - 70), G.eng ? p.y - 30 : clamp(p.y - 30, 70, GROUND - 40), '#ffffff', r.npc ? 26 : 40);
@@ -3808,7 +3810,7 @@ function bigBlast(x, y, R, F, word = 'KABOOM!') {
     addVel(p, dx / d * f, dy / d * f - f * .4);
   }
   for (const b of beds) for (const d of b.disp) { const dd = Math.hypot(d.x - x, d.y - y); if (dd < R) d.v += (1 - dd / R) * 900; }
-  shake(16); flashT = .18; sfx.boom();
+  shake(16); flashT = .18; sfx.boom(); rumble(0, .7, .6, 230); rumble(1, .7, .6, 230);
   pop(word, x, y - 30, '#ff5a1f', 42); burst(x, y, 3);
   puffs(x, y, 22, '#ffb02e'); puffs(x, y, 14, '#5c5c5c');
 }
@@ -18395,6 +18397,8 @@ function buildMenu() {
   $('#name1').value = settings.names[0]; $('#name2').value = settings.names[1];
   buildMenuNames();
   for (const b of $('#modeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === settings.mode));
+  for (const b of $('#rumbleSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === (settings.rumble !== false)));
+  $('#rumbleField').hidden = !GP.seen;
 }
 function previewLevel() {
   G.game = settings.game;
@@ -18458,6 +18462,11 @@ function bindMenu() {
   $('#itemSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLook('items', b.dataset.v); });
   $('#skinBtn').addEventListener('click', () => setLook('skin', SKIN_ORDER[(SKIN_ORDER.indexOf(skin()) + 1) % SKIN_ORDER.length]));
   $('#itemBtn').addEventListener('click', () => setLook('items', itemStyle() === 'sticker' ? 'pixel' : 'sticker'));
+  $('#rumbleSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    ac(); sfx.click(); settings.rumble = b.dataset.v === 'on'; saveSettings(); buildMenu();
+    if (settings.rumble) { rumble(0, .5, .5, 200); if (settings.mode === '2p') rumble(1, .5, .5, 200); }
+  });
   $('#moreBtn').addEventListener('click', () => { ac(); sfx.click(); settings.more = !settings.more; saveSettings(); buildMenu(); previewLevel(); });
 }
 // skin and item style can change any time, even mid-game
@@ -18486,6 +18495,12 @@ function buildMenuNames() {
     : '<kbd>A</kbd> <kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>S</kbd> slam<br><kbd>F</kbd> punch · <kbd>E</kbd> use item<br>On the crane: <kbd>W</kbd> swap fighter, <kbd>S</kbd> drop';
   $('#keyName2').textContent = nameOf(1);
   $('#keyCard2').hidden = one;
+  // with a controller in use the key card shows the controller's buttons instead
+  const who = GP.seats.map((pi, k) => pi == null ? null : `Controller ${k + 1}: ${k >= 2 && !isFour() && !one ? nameOf(seatTeam(k)) + ' (helping)' : seatName(k)}`).filter(Boolean);
+  $('#padCard').innerHTML = '<b>Controller</b><br><span class="gb w">Stick</span> or <span class="gb w">D-pad</span> move · <span class="gb a">A</span> jump · <span class="gb x">X</span> punch · <span class="gb b">B</span> slam · <span class="gb y">Y</span> or <span class="gb w">RB</span> use item'
+    + '<br>On the crane: the stick slides the hook, up swaps fighter, <span class="gb a">A</span> drops'
+    + '<br><span class="gb w">Start</span> pause · <span class="gb w">View</span> skip level · in menus <span class="gb a">A</span> picks, <span class="gb b">B</span> goes back'
+    + (who.length ? '<br>' + who.join(' · ') : '<br>Press any button on a controller to join.');
 }
 
 // ================= input =================
@@ -18557,6 +18572,7 @@ addEventListener('blur', () => { for (const tm of TEAMS) { tm.held.left = tm.hel
 const GPB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const GP_DEAD = .35, GP_DEAD_Y = .6;
 const GP = { seats: [], prev: {}, hold: {}, rep: {}, known: new Set(), used: false, seen: false, focus: null, focusLayer: null };
+const isFour = () => settings.mode === '2p' && !!settings.four;
 const seatTeam = s => settings.mode !== '2p' ? 0 : s % 2;
 const seatSlot = s => s >= 2 ? 1 : 0;
 function listPads() {
@@ -18600,13 +18616,19 @@ function padJoin(i) {
 function padGone(i) {
   GP.known.delete(i); padRelease(i); delete GP.prev[i];
   const s = GP.seats.indexOf(i);
-  if (s >= 0) GP.seats[s] = null;
+  if (s < 0) return;
+  GP.seats[s] = null;
   while (GP.seats.length && GP.seats[GP.seats.length - 1] == null) GP.seats.pop();
+  // unplugged in the middle of a round: pause until it's back (or someone presses play)
+  const stop = playing() && !G.paused && $('#confirm').hidden;
+  if (stop) togglePause(true);
+  padToast(`Controller ${s + 1} unplugged${stop ? ': paused' : ''}`, 3200);
+  buildMenuNames();
 }
 function pollPads(dt) {
   const pads = listPads(), here = new Set(pads.map(p => p.index));
   for (const i of [...GP.known]) if (!here.has(i)) padGone(i);
-  for (const p of pads) if (!GP.known.has(p.index)) { GP.known.add(p.index); GP.seen = true; }
+  for (const p of pads) if (!GP.known.has(p.index)) { GP.known.add(p.index); GP.seen = true; $('#rumbleField').hidden = false; }
   for (const p of pads) {
     const i = p.index, s = readPad(p), o = GP.prev[i] || {};
     GP.prev[i] = s;
@@ -18616,6 +18638,7 @@ function pollPads(dt) {
       if (!s.any || o.any) continue;
       seat = padJoin(i);
       if (seat < 0) continue;
+      padToast(joinText(seat)); buildMenuNames();
     }
     const moved = ['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'start', 'up', 'down', 'left', 'right'].some(k => s[k] && !o[k]);
     if (moved) padUsed();
@@ -18627,6 +18650,39 @@ function pollPads(dt) {
   const layer = navLayer();
   if (GP.used && layer && !focusOk(layer)) setFocus(navDefault(layer, navItems(layer)), layer);
   else if (!layer && GP.focus) setFocus(null, null);
+}
+// ---- joining, unplugging and rumble
+let padToastT = 0;
+function padToast(text, ms = 2400) {
+  const el = $('#padToast'); if (!el) return;
+  el.textContent = text; el.hidden = false;
+  clearTimeout(padToastT); padToastT = setTimeout(() => { el.hidden = true; }, ms);
+}
+function seatName(k) {
+  const t = seatTeam(k);
+  return settings.mode === '2p' && isFour() ? `${nameOf(t)} ${seatSlot(k) + 1}` : nameOf(t);
+}
+function joinText(k) {
+  if (settings.mode !== '2p') return k ? `Controller ${k + 1} plays ${nameOf(0)} too` : `Controller 1 is ${nameOf(0)}`;
+  if (k >= 2 && !isFour()) return `Controller ${k + 1} helps ${nameOf(seatTeam(k))}`;
+  return `Controller ${k + 1} is ${seatName(k)}`;
+}
+// big hits and knockouts shake the controllers of the team that was hit (where the browser can)
+function rumble(t, strong, weak, ms, pl) {
+  if (settings.rumble === false || !GP.seats.length || t == null || t > 1 || isCpu(t)) return;
+  const pads = listPads();
+  GP.seats.forEach((pi, k) => {
+    if (pi == null || seatTeam(k) !== t) return;
+    if (pl != null && G.four && seatSlot(k) !== pl) return;
+    const p = pads.find(q => q.index === pi); if (!p) return;
+    try {
+      const va = p.vibrationActuator, ha = p.hapticActuators && p.hapticActuators[0];
+      let pr = null;
+      if (va && va.playEffect) pr = va.playEffect(va.type || 'dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+      else if (ha && ha.pulse) pr = ha.pulse(Math.max(strong, weak), ms);
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) {}
+  });
 }
 // ---- menus by controller: a focus ring moves between the buttons by where they sit on screen
 // which set of buttons a controller is steering right now (null: it is playing)
