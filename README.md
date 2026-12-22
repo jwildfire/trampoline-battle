@@ -49,7 +49,11 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 - **Blue:** ← / → move, ↑ jump, ↓ slam, Enter punch, Shift use item
 - Solo or vs Computer: either set of keys controls Red.
 - **Controllers** (Xbox layout): stick or d-pad move, A jump, X punch, B slam, Y or RB use item. On the crane the stick slides the hook, up swaps the fighter, A drops. Start pauses, View skips the level. In menus the d-pad moves a highlight, A picks, B goes back. The first controller to press a button is Red, the second Blue, then Red 2 and Blue 2. Rumble can be switched off in More stuff.
-- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file).
+- **Party Battle:** once two or more controllers have joined on the title screen, a pink Party Battle button shows; press Y (or A on it) and everyone goes straight into a Battle, 2 against 2 with four controllers.
+- With a controller, buttons show A and B badges (A picks, B goes back); on the results box A is Rematch and B is Menu.
+- The on-screen touch buttons hide while a controller or the keyboard is in use, and come back with a touch.
+- **Screen shake** can be switched off in More stuff (next to controller rumble).
+- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file). Play every level for a few seconds with 2 and 4 players: `node tools/sweep-levels.mjs`.
 
 ## Looks
 
