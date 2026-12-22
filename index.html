@@ -1134,7 +1134,7 @@ function bedImpact(p, speed, bd = bed) {
     if (b.boingCD > 0) return;
     b.boingCD = .3;
     sfx.boing(clamp(speed / 1400, .15, 1));
-    if (speed > 800) pop(pick(['BOING!', 'SPROING!', 'BOINGG!']), p.x, p.y - 40, '#ffe14d', 22);
+    if (speed > 800) pop(pick(['BOING!', 'SPROING!', 'BOINGG!']), p.x, p.y - 40, '#ffe14d', 22, b);
   } else if (b.type === 'item') {
     if (b.kind === 'cow' && speed > 350) {
       if (b.cd <= 0) { b.cd = 1; sfx.moo(); pop('MOO!', p.x, p.y - 36, '#ffffff', 24); }
@@ -1167,7 +1167,7 @@ function shockwave(r, speed, onBody) {
     addVel(it.p, (Math.sign(dx) || 1) * 260 * f, -520 * f);
   }
   for (const d of bd.disp) { const dd = Math.abs(d.x - x); if (dd < R) d.v += (1 - dd / R) * 500 * str; }
-  pop(onBody ? 'STOMP!' : pick(['SLAM!', 'KABOING!', 'BOOM-BOING!']), x, r.p.pelvis.y - 50 * r.s, tc(r.team), 30 + 8 * str);
+  pop(onBody ? 'STOMP!' : pick(['SLAM!', 'KABOING!', 'BOOM-BOING!']), x, r.p.pelvis.y - 50 * r.s, tc(r.team), 30 + 8 * str, r);
   fx.rings.push({ x, y: bedYAt(x, bd), R, t: 0 });
   puffs(x, bd.y, 10, '#ffffff');
   shake(4 + 5 * str);
@@ -1249,7 +1249,7 @@ function punch(r, strength, extra = 0, words = null, wdef = null) {
     pushBody(r, -r.face * 60, 0);
     const big = strength * mega * r.def.punch;
     if (big >= 1.4) { rumble(hit.team, .55, .8, 170, hit.pl); rumble(r.team, .2, .45, 90, r.pl); }
-    pop(words ? pick(words) : mega > 1 ? 'MEGA POW!' : r.kind === 'monkey' ? pick(['SLAP!', 'OOK!', 'BONK!']) : pick(['POW!', 'BAM!', 'WHAM!', 'BONK!', 'THWACK!']), hx + r.face * 10, hy - 20, tc(r.team), 18 + 10 * Math.min(big, 2));
+    pop(words ? pick(words) : mega > 1 ? 'MEGA POW!' : r.kind === 'monkey' ? pick(['SLAP!', 'OOK!', 'BONK!']) : pick(['POW!', 'BAM!', 'WHAM!', 'BONK!', 'THWACK!']), hx + r.face * 10, hy - 20, tc(r.team), 18 + 10 * Math.min(big, 2), r);
     sfx.punch(clamp(big / 2, .3, 1));
     shake(2 + 4 * Math.min(big, 2));
     puffs(hx + r.face * 14, hy, 5, '#ffffff');
@@ -1410,8 +1410,28 @@ const G = {
   phase: 'menu', t: 0, st: 0, score: [0, 0], wave: 0, phaseT: 0, crateT: 0,
   game: 'battle', mini: null, round: 0, rscore: [0, 0], liveT: 0, heat: 0, hz: [], marks: [], teams: [0, 1], respawn: [null, null], outAt: [null, null],
   floorY: GROUND, windX: 0, bedK: 1, fric: null, zoneCall: -1, lives: 3, cleared: 0, cards: [],
-  eventMega: false, dance: false, bigHead: false, cannonT: 3, cannonSide: 0, cannonFlash: [0, 0], slow: 1, slowT: 0, overT: 0, toast: null, winner: 0,
+  eventMega: false, dance: false, bigHead: false, cannonT: 3, cannonSide: 0, cannonFlash: [0, 0], slow: 1, slowT: 0, overT: 0, winner: 0,
 };
+// banners (level titles, how-to lines, GO!, round results) show one at a time: a new one waits in line and the one on
+// screen hurries off after a short read. Setting G.toast to null clears the line.
+const toastQ = [];
+let toastCur = null;
+const toastEnd = t => t.end ?? (t.dur || (t.sub ? 2 : 1.4));
+Object.defineProperty(G, 'toast', {
+  enumerable: true,
+  get: () => toastCur,
+  set: v => {
+    if (!v) { toastCur = null; toastQ.length = 0; return; }
+    if (!toastCur || toastCur.text === v.text) { toastCur = v; return; }
+    const same = toastQ.findIndex(q => q.text === v.text);
+    if (same >= 0) toastQ.splice(same, 1);
+    toastQ.push(v); if (toastQ.length > 3) toastQ.shift();
+    // let the one on screen be read for a moment (longer if it has a how-to line), then fade it out
+    const c = toastCur, full = c.dur || (c.sub ? 2 : 1.4);
+    c.end = Math.min(full, Math.max(c.t + .35, c.sub ? 1.5 : .7));
+  },
+});
+function nextToast() { toastCur = toastQ.shift() || null; }
 const mkTeam = t => ({ t, aimX: 480, hanging: [], active: [], dropped: false, bodySel: 'normal', bodies: { big: 1, baby: 1, fat: 1, monkey: 1 }, items: [], held: { left: false, right: false }, pad: 0, cpu: null });
 const TEAMS = [mkTeam(0), mkTeam(1)];
 let flashT = 0, shakeAmt = 0;
@@ -1440,7 +1460,7 @@ function startMatch() {
   G.eventMega = false;
   G.four = isFour();
   buildLevel(G.levelIdx);
-  fx.pops = []; fx.puffs = []; fx.confetti = [];
+  fx.pops = []; fx.puffs = []; fx.confetti = []; G.toast = null;
   for (const tm of TEAMS) {
     Object.assign(tm, mkTeam(tm.t));
     tm.items = [pick(USABLE), pick(USABLE)];
@@ -3766,7 +3786,7 @@ function startRound(def) {
   G.spare = [spare, spare];
   G.mus = G.pot = G.v = G.sim = G.bell = null; G.moles = []; G.balloons = [];
   G.cannonsOn = false; G.lavaOn = false; G.floorWater = false; G.zoneCall = -1; G.bigHead = false; G.dance = false; G.fric = null; G.eventMega = false; G.kingOn = -1; G.scrollAdd = 0;
-  fx.pops = []; fx.puffs = []; fx.confetti = []; fx.says = []; fx.bolts = [];
+  fx.pops = []; fx.puffs = []; fx.confetti = []; fx.says = []; fx.bolts = []; G.toast = null;
   G.teams = teamsFor(def);
   // 4 Players: two a side on trampoline levels that can take it; car and tower levels stay one a side (teammates share)
   G.four = isFour() && fourOk(def);
@@ -3790,6 +3810,7 @@ function startRound(def) {
   G.phase = 'intro'; G.phaseT = 0;
   relabelDone();
   const label = G.game === 'endless' ? `Round ${G.round}` : G.game === 'pileup' ? (G.cards.length ? `+ ${CARDS[G.cards[G.cards.length - 1]][0]}` : 'Round 1') : null;
+  G.toast = null;
   G.toast = { text: G.game === 'pileup' ? label : def.name, sub: G.game === 'chaos' ? `TURNED UP TO 11: ${G.chaosCards.map(k => CARDS[k][0].toLowerCase()).join(', ')}` : def.howto, color: G.game === 'chaos' ? '#ff4fd8' : '#ffc928', t: 0, dur: 3.2 };
   sfx.turn();
   renderHud();
@@ -4303,12 +4324,33 @@ function frame(dt) {
 }
 
 // ================= effects =================
-function pop(text, x, y, color, size) { fx.pops.push({ text: skinWord(text), x, y, color, size, t: 0 }); if (fx.pops.length > 16) fx.pops.shift(); }
+// pop-up words float up above the fighter who earned them (given, or the fighter whose head they were placed next to) and fade
+function pop(text, x, y, color, size, who) {
+  const p = { text: skinWord(text), x, y, color, size, t: 0, rot: rand(-.12, .12) };
+  if (who === undefined && isFinite(x) && isFinite(y)) {
+    let bd = 70;
+    for (const r of rags) {
+      if (r.lost || r.kin || !r.p || !r.p.head) continue;
+      const h = r.p.head, d = Math.abs(h.x - x);
+      if (d < bd && y > h.y - 140 && y < r.p.pelvis.y + 10) { bd = d; who = r; }
+    }
+  }
+  if (who && who.p && !who.lost && !who.kin) {
+    const h = who.p.head;
+    p.who = who; p.ox = clamp(x - h.x, -40, 40); p.oy = Math.min(y - h.y, -(30 * who.s + 26));
+  }
+  fx.pops.push(p); if (fx.pops.length > 16) fx.pops.shift();
+}
 function puffs(x, y, n, color) { for (let i = 0; i < n; i++) fx.puffs.push({ x, y, vx: rand(-160, 160), vy: rand(-220, 40), r: rand(4, 10), t: 0, life: rand(.4, .8), color }); }
 function burst(x, y, k) { fx.bursts.push({ x, y, k: .7 + .4 * k, t: 0, rot: rand(0, 6) }); }
 function shake(a) { if (!reduceMotion) shakeAmt = Math.max(shakeAmt, a); }
 function updateFx(dt) {
-  for (const p of fx.pops) { p.t += dt; p.y -= 30 * dt; }
+  for (const p of fx.pops) {
+    p.t += dt;
+    const w = p.who;
+    if (w && !w.lost && rags.includes(w)) { p.x = w.p.head.x + p.ox; p.y = w.p.head.y + p.oy - 30 * p.t; }
+    else { p.who = null; p.y -= 30 * dt; }
+  }
   fx.pops = fx.pops.filter(p => p.t < 1.2);
   for (const b of fx.says) b.t += dt;
   fx.says = fx.says.filter(b => b.t < b.dur && rags.includes(b.r));
@@ -4321,7 +4363,7 @@ function updateFx(dt) {
   for (const p of fx.puffs) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.vx *= .96; }
   fx.puffs = fx.puffs.filter(p => p.t < p.life);
   for (const c of fx.confetti) { c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (c.y > H + 20) { c.y = -10; c.x = rand(0, W); } }
-  if (G.toast) { G.toast.t += dt; if (G.toast.t > (G.toast.dur || (G.toast.sub ? 2 : 1.4))) G.toast = null; }
+  if (toastCur) { toastCur.t += dt; if (toastCur.t > toastEnd(toastCur)) nextToast(); }
   for (const b of fx.bolts) b.t += dt;
   fx.bolts = fx.bolts.filter(b => b.t < .35);
   shakeAmt *= Math.pow(.02, dt);
@@ -17325,7 +17367,7 @@ function draw() {
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('front');
   if (G.game === 'battle') drawRail();
   for (const tm of TEAMS) for (const r of tm.hanging) drawRag(r);
-  if (G.four) for (const r of rags) if (r.team < 2 && r.pl != null && !r.lost && (r.active || r.kin)) drawTag(r);
+  if (G.four) for (const r of rags) if (tagShown(r)) drawTag(r);
   drawAim();
   drawFx();
   ctx.restore();
@@ -18195,14 +18237,38 @@ function drawFx() {
   ctx.globalAlpha = 1;
   for (const p of fx.puffs) { ctx.globalAlpha = 1 - p.t / p.life; circle(p.x, p.y, p.r * (1 + p.t), p.color); }
   ctx.globalAlpha = 1;
+  // labels never sit on each other: banners, name tags and speech bubbles are placed first, then each pop-up word
+  // (oldest first) steps up out of the way of anything already there, easing to its spot so it slides instead of jumping
+  const cam = G.cam || { x: 0, y: 0, z: 1 }, arcade = skin() === 'arcade';
+  const placed = bannerBoxes().map(b => ({ x0: b.x0 / cam.z + cam.x, x1: b.x1 / cam.z + cam.x, y0: b.y0 / cam.z + cam.y, y1: b.y1 / cam.z + cam.y, ban: true }));
+  if (G.four) for (const r of rags) if (tagShown(r)) placed.push(tagBox(r));
+  ctx.font = '800 13px Nunito, ui-rounded, sans-serif';
+  const bubbles = fx.says.map(b => {
+    const r = b.r, hx = r.p.head.x, hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18 - (tagShown(r) ? 26 : 0);
+    const w = ctx.measureText(b.text).width + 16, x = clamp(hx, w / 2 + 6, W - w / 2 - 6), y = clamp(hy, 26, H - 30);
+    placed.push({ x0: x - w / 2 - 2, x1: x + w / 2 + 2, y0: y - 13, y1: y + 22 });
+    return { b, hx, w, x, y };
+  });
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const p of fx.pops) {
     const k = p.t / 1.2, s = p.size * (p.t < .12 ? .5 + p.t / .12 * .6 : 1.1 - k * .15);
+    const fs = labelPx(s * FDK);
+    ctx.font = `${fs}px ${FD}`;
+    const w = ctx.measureText(p.text).width + 10, h = fs + 8;
+    const x = G.eng ? p.x : clamp(p.x, w / 2 + 4, W - w / 2 - 4);
+    let y = p.y;
+    for (let n = 0; n < 8; n++) {
+      const hit = placed.find(b => x + w / 2 > b.x0 && x - w / 2 < b.x1 && y + h / 2 > b.y0 && y - h / 2 < b.y1);
+      if (!hit) break;
+      y = hit.ban && y > (hit.y0 + hit.y1) / 2 ? hit.y1 + h / 2 + 2 : hit.y0 - h / 2 - 2;
+    }
+    if (!G.eng) y = Math.max(y, h / 2 + 4);
+    p.dy = p.dy == null ? y - p.y : p.dy + (y - p.y - p.dy) * .3;
+    const py = p.y + p.dy;
+    placed.push({ x0: x - w / 2, x1: x + w / 2, y0: py - h / 2, y1: py + h / 2 });
     ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1;
-    ctx.font = `${Math.round(s * FDK)}px ${FD}`;
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, s / 5); ctx.strokeStyle = INK;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.x) * .12);
-    ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
+    ctx.save(); ctx.translate(x, py); if (!arcade) ctx.rotate(p.rot || 0);
+    outlinedText(p.text, 0, 0, fs, FD, p.color, INK, Math.max(4, s / 5));
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -18210,9 +18276,7 @@ function drawFx() {
   // speech bubbles
   ctx.font = '800 13px Nunito, ui-rounded, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const b of fx.says) {
-    const r = b.r, hx = r.p.head.x, hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18;
-    const w = ctx.measureText(b.text).width + 16, x = clamp(hx, w / 2 + 6, W - w / 2 - 6), y = clamp(hy, 26, H - 30);
+  for (const { b, hx, w, x, y } of bubbles) {
     ctx.globalAlpha = Math.min(1, (b.dur - b.t) * 4, b.t * 8);
     ctx.fillStyle = INK; roundRect(x - w / 2 - 2, y - 13, w + 4, 26, 11); ctx.fill();
     tri(clamp(hx, x - w / 2 + 8, x + w / 2 - 8) - 7, y + 10, clamp(hx, x - w / 2 + 8, x + w / 2 - 8) + 5, y + 10, clamp(hx, x - w / 2 + 6, x + w / 2 - 6), y + 22);
@@ -18222,6 +18286,37 @@ function drawFx() {
   ctx.globalAlpha = 1;
 }
 
+// font sizes in whole pixels (on the 8-Bit skin, whole screen pixels), so letters land on the pixel grid
+function labelPx(v) {
+  if (skin() !== 'arcade') return Math.max(1, Math.round(v));
+  const k = ctx.getTransform().a || 1;
+  return Math.max(1, Math.round(v * k)) / k;
+}
+// a word with a dark outline (pop-ups, banners, tags)
+function outlinedText(text, x, y, px, font, fill, stroke, lw) {
+  ctx.font = `${px}px ${font}`;
+  ctx.lineJoin = 'round';
+  if (stroke && lw) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(text, x, y); }
+  ctx.fillStyle = fill; ctx.fillText(text, x, y);
+}
+// where the banner text sits this frame (in play-area units), for the pop-ups to keep clear of
+function bannerBoxes() {
+  const out = [], t = G.toast;
+  if (t && !(G.paused && playing())) {
+    ctx.font = Math.round(48 * FDK) + 'px ' + FD;
+    let w = ctx.measureText(t.sw ? t.text : skinWord(t.text)).width * 1.12 + 24;
+    if (t.sub) { ctx.font = '900 20px Nunito, ui-rounded, sans-serif'; w = Math.max(w, ctx.measureText(t.sub).width + 20); }
+    w = Math.min(W, w);
+    out.push({ x0: W / 2 - w / 2, x1: W / 2 + w / 2, y0: 250 - 38, y1: 250 + (t.sub ? 62 : 36) });
+  }
+  if (G.phase === 'roundEnd' && isMini()) out.push({ x0: W / 2 - 170, x1: W / 2 + 170, y0: 340, y1: 380 });
+  return out;
+}
+function tagShown(r) { return G.four && r.team < 2 && r.pl != null && !r.lost && (r.active || r.kin); }
+function tagBox(r) {
+  const h = r.p.head, y = h.y - 30 * r.s - 16;
+  return { x0: h.x - 46, x1: h.x + 46, y0: y - 12, y1: y + 12 };
+}
 function drawPaused() {
   ctx.fillStyle = 'rgba(22,19,44,.35)'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(Math.sin(performance.now() / 400) * .04);
@@ -18237,7 +18332,7 @@ function drawToast() {
   const t = G.toast; if (!t) return;
   if (!t.sw) { t.sw = true; t.text = skinWord(t.text); if (skin() === 'arcade' && G.mini && t.text === G.mini.name) t.text = `STAGE ${G.round}: ${t.text.toUpperCase()}`; }
   const k = t.t, s = k < .15 ? .6 + k / .15 * .5 : 1.1 - Math.min(k - .15, .2) * .5;
-  const end = t.dur || (t.sub ? 2 : 1.4);
+  const end = toastEnd(t);
   ctx.globalAlpha = k > end - .4 ? Math.max(0, (end - k) / .4) : 1;
   ctx.save(); ctx.translate(W / 2, 250); ctx.scale(s, s); ctx.rotate(-.04);
   ctx.font = Math.round(48 * FDK) + 'px ' + FD;
@@ -18951,7 +19046,7 @@ function start(data) {
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
   // a small handle for testing in the browser console
-  window.__tb = { GP, G, settings, MINIS, startGame, openMenu, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
+  window.__tb = { GP, G, settings, MINIS, startGame, openMenu, pop, fx, press, say, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
 }
 
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
