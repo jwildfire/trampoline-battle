@@ -405,8 +405,9 @@ async function run(engine, base) {
       await waitPhase(page, 'live', 8000);
       const q = await page.evaluate(() => { const G = window.__tb.G; G.toast = null; G.toast = { text: 'ONE', color: '#fff', t: 0 }; G.toast = { text: 'TWO', color: '#fff', t: 0 }; return G.toast.text; });
       check('banners: a second banner waits its turn', q === 'ONE', q);
-      await wait(page, 1500);
-      check('banners: then shows on its own', await page.evaluate(() => (window.__tb.G.toast || {}).text === 'TWO'));
+      // (the level's own banners may come and go too, so watch for it rather than looking once)
+      const two = await page.waitForFunction(() => (window.__tb.G.toast || {}).text === 'TWO', null, { timeout: 2500, polling: 50 }).then(() => true, () => false);
+      check('banners: then shows on its own', two);
       // pop-ups follow the fighter who earned them
       const follow = await page.evaluate(() => {
         const T = window.__tb, r = T.getRags().find(r => r.team === 0 && r.active && !r.lost);
