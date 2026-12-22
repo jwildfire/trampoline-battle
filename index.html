@@ -287,6 +287,19 @@ kbd { font: 900 12px var(--ui); color: var(--ink); background: var(--card-2); bo
 @media (prefers-reduced-motion: reduce) {
   #banner .panel { animation: none; }
 }
+/* controllers: a big focus ring that only shows once a controller is in use, a toast, and the controller key card */
+body.gp .gpf { outline: 5px solid var(--sun); outline-offset: 3px; box-shadow: 0 0 0 9px var(--ink), 0 0 22px 10px rgba(255, 201, 40, .75); position: relative; z-index: 2; }
+body.gp #pad0, body.gp #pad1 { visibility: hidden; }
+#padToast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 9; pointer-events: none;
+  background: var(--card); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink);
+  padding: 6px 14px; font: 400 15px var(--display); white-space: nowrap; }
+.keycard.g { display: none; grid-column: 1 / -1; }
+body.gp .keycard.g { display: block; }
+body.gp .keys .keycard:not(.g) { display: none; }
+.gb { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); font: 900 11px var(--ui); color: #fff; vertical-align: -4px; }
+.gb.a { background: #3c9d3c; } .gb.b { background: #d8322a; } .gb.x { background: #2a6fd8; } .gb.y { background: #d9a400; }
+.gb.w { width: auto; border-radius: 8px; padding: 0 5px; background: var(--card-2); color: var(--ink); }
+#fourNote { margin: 6px 0 0; }
 </style>
 
 <div id="app">
@@ -344,6 +357,9 @@ kbd { font: 900 12px var(--ui); color: var(--ink); background: var(--card-2); bo
             <div class="field"><span class="lab">Items</span>
               <div class="seg" id="itemSeg"><button data-v="random" title="Shuffle"><svg class="shuf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c4 0 6-10 10-10h4M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><span class="sr">Shuffle</span></button><button data-v="pixel">Pixel</button><button data-v="sticker">Sticker</button></div>
             </div>
+            <div class="field" id="rumbleField" hidden><span class="lab">Controller rumble</span>
+              <div class="seg" id="rumbleSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
+            </div>
           </div>
           <div class="lab" style="margin-bottom:6px" id="lvlLab">Level</div>
           <div class="seg tiers" id="tierSeg"><button data-v="0">Top 20</button><button data-v="1">21–50</button><button data-v="2">51–100</button></div>
@@ -351,6 +367,7 @@ kbd { font: 900 12px var(--ui); color: var(--ink); background: var(--card-2); bo
           <p id="lvlBlurb"></p>
           <div class="keys">
             <div class="keycard r"><b id="keyName1">Red</b><br><span id="keyBody1"><kbd>A</kbd> <kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>S</kbd> slam<br><kbd>F</kbd> punch · <kbd>E</kbd> use item<br>On the crane: <kbd>W</kbd> swap fighter, <kbd>S</kbd> drop</span></div>
+            <div class="keycard g" id="padCard"></div>
             <div class="keycard b" id="keyCard2"><b id="keyName2">Blue</b><br><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> jump · <kbd>↓</kbd> slam<br><kbd>Enter</kbd> punch · <kbd>Shift</kbd> use item<br>On the crane: <kbd>↑</kbd> swap fighter, <kbd>↓</kbd> drop</div>
           </div>
           <p class="note">Fighters: Normal, Big Bruno, Baby Johnnys, Chunky Chuck and Cheeky Monkey. Grab the falling <b>?</b> crates for more fighters, animals and weird weapons.<br><i id="tip"></i></p>
@@ -367,6 +384,8 @@ kbd { font: 900 12px var(--ui); color: var(--ink); background: var(--card-2); bo
         </div>
       </div>
     </div>
+
+    <div id="padToast" hidden></div>
 
     <div id="banner" class="overlay" hidden>
       <div class="panel">
@@ -516,7 +535,7 @@ const LEVELS = [
 ];
 
 // ================= settings =================
-const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true };
+const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('tb3-settings') || '{}')); } catch (e) {}
 // new defaults: rounds are "you tell me" and everything else shuffles
 if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', mini: 'random', level: 'random' });
@@ -18531,6 +18550,91 @@ addEventListener('keyup', e => {
 });
 addEventListener('blur', () => { for (const tm of TEAMS) { tm.held.left = tm.held.right = tm.held.up = tm.held.down = false; tm.pad = 0; } });
 
+// ================= controllers =================
+// Xbox-style controllers through the Gamepad API ("standard" mapping), polled once a frame from the main loop.
+// They feed the same held flags and press() as the keyboard, so the game itself doesn't know the difference.
+// Seats: the first controller to press a button is Red, the second Blue (in Solo and vs Computer every controller plays Red).
+const GPB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const GP_DEAD = .35, GP_DEAD_Y = .6;
+const GP = { seats: [], prev: {}, hold: {}, known: new Set(), used: false, seen: false };
+const seatTeam = s => settings.mode !== '2p' ? 0 : s % 2;
+const seatSlot = s => s >= 2 ? 1 : 0;
+function listPads() {
+  let a = [];
+  try { a = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) {}
+  return a.filter(p => p && p.connected !== false && p.buttons);
+}
+function readPad(p) {
+  const b = i => { const x = p.buttons[i]; return !!x && (x.pressed || x.value > .5); };
+  const ax = +p.axes[0] || 0, ay = +p.axes[1] || 0;
+  // the stick moves left and right past a small deadzone; up and down need a firmer push so running doesn't jump
+  const sx = Math.abs(ax) > GP_DEAD ? Math.sign(ax) : 0;
+  const sy = Math.abs(ay) > GP_DEAD_Y && Math.abs(ay) > Math.abs(ax) ? Math.sign(ay) : 0;
+  let any = false;
+  for (let i = 0; i < Math.min(17, p.buttons.length); i++) if (b(i)) any = true;
+  return { a: b(GPB.A), b: b(GPB.B), x: b(GPB.X), y: b(GPB.Y), lb: b(GPB.LB), rb: b(GPB.RB), view: b(GPB.VIEW), start: b(GPB.START),
+    left: b(GPB.LEFT) || sx < 0, right: b(GPB.RIGHT) || sx > 0, up: b(GPB.UP) || sy < 0, down: b(GPB.DOWN) || sy > 0, any };
+}
+// the controller's own held flags: set while held (again every frame, since a new round resets them), cleared on release
+function padHold(i, tgt, want) {
+  const st = GP.hold[i] || (GP.hold[i] = { tgt: null, keys: {} });
+  if (st.tgt && st.tgt !== tgt) padRelease(i);
+  st.tgt = tgt;
+  for (const k of ['left', 'right', 'up', 'down']) {
+    if (want[k]) { if (!tgt.held[k]) tgt.held[k] = true; st.keys[k] = true; }
+    else if (st.keys[k]) { tgt.held[k] = false; st.keys[k] = false; }
+  }
+}
+function padRelease(i) {
+  const st = GP.hold[i]; if (!st || !st.tgt) return;
+  for (const k in st.keys) if (st.keys[k]) st.tgt.held[k] = false;
+  st.keys = {}; st.tgt = null;
+}
+function padJoin(i) {
+  let k = GP.seats.indexOf(null);
+  if (k < 0) k = GP.seats.length;
+  if (k > 3) return -1;
+  GP.seats[k] = i;
+  return k;
+}
+function padGone(i) {
+  GP.known.delete(i); padRelease(i); delete GP.prev[i];
+  const s = GP.seats.indexOf(i);
+  if (s >= 0) GP.seats[s] = null;
+  while (GP.seats.length && GP.seats[GP.seats.length - 1] == null) GP.seats.pop();
+}
+function pollPads(dt) {
+  const pads = listPads(), here = new Set(pads.map(p => p.index));
+  for (const i of [...GP.known]) if (!here.has(i)) padGone(i);
+  for (const p of pads) if (!GP.known.has(p.index)) { GP.known.add(p.index); GP.seen = true; }
+  for (const p of pads) {
+    const i = p.index, s = readPad(p), o = GP.prev[i] || {};
+    GP.prev[i] = s;
+    let seat = GP.seats.indexOf(i);
+    if (seat < 0) {
+      // a controller joins with its first button press
+      if (!s.any || o.any) continue;
+      seat = padJoin(i);
+      if (seat < 0) continue;
+    }
+    padPlay(i, seat, s, o);
+  }
+}
+// in a round: the controller drives its seat's team
+function padPlay(i, seat, s, o) {
+  if (!playing() || G.paused) { padRelease(i); return; }
+  const edge = k => s[k] && !o[k];
+  const t = seatTeam(seat);
+  padHold(i, TEAMS[t], { left: s.left, right: s.right, up: s.up || s.a, down: s.down || s.b });
+  // on the crane A drops the fighter (up swaps it, as on the keyboard); everywhere else A jumps
+  const crane = !isMini() && G.phase === 'aim' && !TEAMS[t].dropped;
+  if (edge('a')) press(t, crane ? 'punch' : 'up');
+  if (edge('up')) press(t, 'up');
+  if (edge('b') || edge('down')) press(t, 'down');
+  if (edge('x')) press(t, 'punch');
+  if (edge('y') || edge('rb')) press(t, 'item');
+}
+
 // on-screen pads
 for (const t of [0, 1]) {
   for (const b of $('#pad' + t).querySelectorAll('button')) {
@@ -18592,6 +18696,7 @@ function loop(now) {
   let steps = 0;
   // one bad frame should never freeze the game, so keep looping even if something throws
   if (G.paused) acc = 0;
+  try { pollPads(dt); } catch (e) { console.error(e); }
   try {
     while (acc >= DT && steps < 4) { frame(DT); acc -= DT; steps++; }
     if (steps === 4) acc = 0;
@@ -18616,7 +18721,7 @@ function start(data) {
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
   // a small handle for testing in the browser console
-  window.__tb = { G, settings, MINIS, startGame, openMenu, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
+  window.__tb = { GP, G, settings, MINIS, startGame, openMenu, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
 }
 
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
