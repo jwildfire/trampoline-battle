@@ -81,7 +81,7 @@ async function run(engine, base) {
   const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${engine}-${name}.png`) }); };
   const toast = page => page.evaluate(() => { const t = document.querySelector('#padToast'); return t && !t.hidden ? t.textContent : ''; });
   const focusId = page => page.evaluate(() => { const f = document.querySelector('.gpf'); return f ? (f.id || f.dataset.v || f.textContent.trim()) : ''; });
-  const fighters = page => page.evaluate(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).map(r => ({ team: r.team, pl: r.pl ?? 0, x: r.p.pelvis.x, y: r.p.pelvis.y, punch: r.punchCD, touch: r.touch })));
+  const fighters = page => page.evaluate(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).map(r => ({ team: r.team, pl: r.pl ?? 0, x: r.p.pelvis.x, y: r.p.pelvis.y, punch: r.punchCD, touch: r.touch, move: r.move })));
   const startRound = (page, s) => page.evaluate(s => {
     const T = window.__tb; Object.assign(T.settings, s);
     document.querySelector('#menu').hidden = true; T.startGame();
@@ -192,6 +192,117 @@ async function run(engine, base) {
       // a key press brings the keyboard look back
       await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
       check('a key press shows the touch pads and key cards again', await page.evaluate(() => !document.body.classList.contains('gp') && getComputedStyle(document.querySelector('#padCard')).display === 'none'));
+      await page.close();
+    }
+
+    // ---------- 3. four players, one controller each
+    {
+      const page = await newPage({ mode: '2p', four: true, game: 'battle', engine: 'bounce', target: 0 });
+      check('4 Players is picked in Who\'s playing', await page.evaluate(() => document.querySelector('#mode4p').getAttribute('aria-pressed') === 'true'));
+      for (const i of [0, 1, 2, 3]) { await plug(page, i); await tap(page, i, LEFT); }
+      check('fourth controller joins as Blue 2', /Controller 4 is Blue 2/.test(await toast(page)), await toast(page));
+      await shot(page, 'four-menu');
+      await tap(page, 0, START);
+      await page.waitForFunction(() => window.__tb.G.phase === 'aim');
+      check('4P Battle: each crane carries one fighter per player', await page.evaluate(() => window.__tb.teamsArr.every(tm => tm.hanging.filter(r => r.pl === 0).length === 1 && tm.hanging.filter(r => r.pl === 1).length === 1)));
+      const ax0 = await page.evaluate(() => window.__tb.teamsArr[0].aimX);
+      await axis(page, 2, 0, 1); await wait(page, 300); await axis(page, 2, 0, 0);
+      check('4P Battle: Red 2 also slides the Red crane', (await page.evaluate(() => window.__tb.teamsArr[0].aimX)) > ax0 + 20);
+      await tap(page, 0, A); await tap(page, 1, A);
+      await page.waitForFunction(() => window.__tb.G.phase === 'play', null, { timeout: 3000 }).catch(() => {});
+      check('4P Battle: A drops both cranes and the fight starts', await page.evaluate(() => window.__tb.G.phase === 'play'));
+      await wait(page, 900);
+      await shot(page, 'four-battle');
+      // each pad steers only its own fighter
+      const want = [[0, 0, 1], [1, 0, -1], [0, 1, -1], [1, 1, 1]]; // [team, player, direction] for pads 0..3
+      for (let i = 0; i < 4; i++) await axis(page, i, 0, want[i][2]);
+      await wait(page, 120);
+      const fs = await fighters(page);
+      for (let i = 0; i < 4; i++) await axis(page, i, 0, 0);
+      const names = ['Red 1', 'Blue 1', 'Red 2', 'Blue 2'];
+      for (let i = 0; i < 4; i++) {
+        const [t, pl, d] = want[i], f = fs.find(f => f.team === t && f.pl === pl);
+        check(`4P Battle: pad ${i + 1} steers ${names[i]}`, !f || f.move === d, f ? 'move ' + f.move : 'knocked out before the check, not checked');
+      }
+      await wait(page, 400);
+      await tap(page, 2, X, 40);
+      const fp = await fighters(page);
+      const r1 = fp.find(f => f.team === 0 && f.pl === 0), r2 = fp.find(f => f.team === 0 && f.pl === 1);
+      check('4P Battle: X on pad 3 punches with Red 2 only', r2 && r2.punch > 0 && r1 && r1.punch <= 0, `${r1 && r1.punch.toFixed(2)} / ${r2 && r2.punch.toFixed(2)}`);
+      // a 4-player party level
+      const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
+      await startRound(page, { mini: mi, game: 'party', more: true });
+      await waitPhase(page, 'live');
+      const fq = await fighters(page);
+      check('4P party level: four fighters, two a side', fq.length === 4 && [0, 1].every(t => fq.filter(f => f.team === t).length === 2), fq.map(f => f.team + ':' + f.pl).join(' '));
+      for (let i = 0; i < 4; i++) await axis(page, i, 0, want[i][2]);
+      await wait(page, 120);
+      const fr = await fighters(page);
+      for (let i = 0; i < 4; i++) await axis(page, i, 0, 0);
+      check('4P party level: four pads steer four fighters', want.every(([t, pl, d]) => (fr.find(f => f.team === t && f.pl === pl) || {}).move === d));
+      await shot(page, 'four-party');
+      // a car level falls back to one a side
+      const ri = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.engine === 'race'));
+      await startRound(page, { mini: ri, game: 'party', engine: 'race', more: true });
+      await wait(page, 200);
+      check('4P car level: one a side and says so', await page.evaluate(() => !window.__tb.G.four) && /teammates share/.test(await toast(page)), await toast(page));
+      // pause bar -> Done? -> confirm box -> banner, all by pad
+      await startRound(page, { mini: mi, game: 'party', engine: 'bounce', more: true });
+      await waitPhase(page, 'live');
+      await tap(page, 0, START);
+      for (let k = 0; k < 6 && (await focusId(page)) !== 'doneBtn'; k++) await tap(page, 0, RIGHT);
+      check('pause: the pad reaches Done?', (await focusId(page)) === 'doneBtn', await focusId(page));
+      await tap(page, 0, A);
+      check('confirm box opens with the ring on yes', await page.evaluate(() => !document.querySelector('#confirm').hidden) && (await focusId(page)) === 'cYes', await focusId(page));
+      await shot(page, 'confirm');
+      await tap(page, 0, B);
+      check('confirm: B says no and the round goes on', await page.evaluate(() => document.querySelector('#confirm').hidden && !window.__tb.G.paused));
+      await tap(page, 0, START);
+      for (let k = 0; k < 6 && (await focusId(page)) !== 'doneBtn'; k++) await tap(page, 0, RIGHT);
+      await tap(page, 0, A); await tap(page, 0, A);
+      check('confirm: A on yes shows the final banner', await page.evaluate(() => !document.querySelector('#banner').hidden));
+      await shot(page, 'banner');
+      await tap(page, 0, RIGHT);
+      check('banner: right moves to Menu', /Menu/.test(await focusId(page)), await focusId(page));
+      await tap(page, 0, LEFT); await tap(page, 0, A);
+      check('banner: A on Play again starts a new game', await page.evaluate(() => document.querySelector('#banner').hidden && window.__tb.G.phase !== 'menu'));
+      await page.close();
+    }
+
+    // ---------- 4. keyboard only, no controller
+    {
+      const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce' });
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => window.__tb.G.phase === 'live', null, { timeout: 6000 });
+      check('keyboard: no focus ring and the touch pads show', await page.evaluate(() => !document.querySelector('.gpf') && getComputedStyle(document.querySelector('#pad0')).visibility === 'visible'));
+      await page.keyboard.down('KeyD'); await wait(page, 100);
+      const k1 = await fighters(page);
+      await page.keyboard.up('KeyD');
+      await page.keyboard.down('ArrowLeft'); await wait(page, 100);
+      const k2 = await fighters(page);
+      await page.keyboard.up('ArrowLeft');
+      check('keyboard: D steers Red, left arrow steers Blue', (k1.find(f => f.team === 0) || {}).move === 1 && (k2.find(f => f.team === 1) || {}).move === -1);
+      await page.keyboard.press('KeyP');
+      check('keyboard: P still pauses', await page.evaluate(() => window.__tb.G.paused));
+      await page.close();
+    }
+
+    // ---------- 5. touch
+    {
+      const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce' }, { hasTouch: true });
+      await plug(page, 0); await tap(page, 0, LEFT);
+      const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
+      await startRound(page, { mini: mi, game: 'party', more: true });
+      await waitPhase(page, 'live');
+      check('touch: pads hidden while the controller is in use', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'hidden'));
+      await page.touchscreen.tap(640, 300);
+      check('touch: a tap brings the touch pads back', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'visible'));
+      await wait(page, 400);
+      const bb = await page.locator('#pad0 button[data-a="punch"]').boundingBox();
+      await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
+      await wait(page, 30);
+      const ft = await fighters(page);
+      check('touch: the punch button punches', (ft.find(f => f.team === 0) || {}).punch > 0);
       await page.close();
     }
   } catch (e) {

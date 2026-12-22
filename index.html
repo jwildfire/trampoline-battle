@@ -299,7 +299,7 @@ body.gp .keys .keycard:not(.g) { display: none; }
 .gb { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); font: 900 11px var(--ui); color: #fff; vertical-align: -4px; }
 .gb.a { background: #3c9d3c; } .gb.b { background: #d8322a; } .gb.x { background: #2a6fd8; } .gb.y { background: #d9a400; }
 .gb.w { width: auto; border-radius: 8px; padding: 0 5px; background: var(--card-2); color: var(--ink); }
-#fourNote { margin: 6px 0 0; }
+#fourNote { margin: 6px 0 0; flex: none; }
 </style>
 
 <div id="app">
@@ -334,7 +334,8 @@ body.gp .keys .keycard:not(.g) { display: none; }
         </div>
         <div class="row">
           <div class="field"><span class="lab">Who's playing</span>
-            <div class="seg" id="modeSeg"><button id="modeSolo" data-v="solo" aria-pressed="false">Solo</button><button id="mode2p" data-v="2p" aria-pressed="true">2 Players</button><button id="modeCpu" data-v="cpu" aria-pressed="false">vs Computer</button></div>
+            <div class="seg" id="modeSeg"><button id="modeSolo" data-v="solo" aria-pressed="false">Solo</button><button id="mode2p" data-v="2p" aria-pressed="true">2 Players</button><button id="modeCpu" data-v="cpu" aria-pressed="false">vs Computer</button><button id="mode4p" data-v="4p" aria-pressed="false">4 Players</button></div>
+            <p class="note" id="fourNote" hidden></p>
           </div>
         </div>
         <div class="go-row">
@@ -446,6 +447,8 @@ const PHYS = { maxA: 5000, T0: 40000, kS: 1400, bedFric: 0.04, calm: 0.0015, air
 const INK = '#16132c';
 const PCOL = ['#ec4a2f', '#2f6fe0'];
 const PCOL_LIGHT = ['#ffd9cf', '#d6e4ff'];
+// 4 Players: the second player on each team is a darker shade of the team color
+const PCOL2 = ['#a3220f', '#1b3d9e'];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = s => document.querySelector(s);
@@ -535,7 +538,7 @@ const LEVELS = [
 ];
 
 // ================= settings =================
-const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true };
+const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, four: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('tb3-settings') || '{}')); } catch (e) {}
 // new defaults: rounds are "you tell me" and everything else shuffles
 if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', mini: 'random', level: 'random' });
@@ -1424,6 +1427,8 @@ const tcl = t => PCOL_LIGHT[t] || '#f2f0ff';
 const railMin = () => bed.x1 + 16, railMax = () => bed.x2 - 16;
 const hangY = s => RAILY + 34 + 61 * s;
 const live = t => TEAMS[t].active.filter(r => !r.lost);
+// 4 Players: each player owns their own fighters within the team (r.pl 0 or 1)
+const livePl = (t, s) => G.four ? live(t).filter(r => (r.pl || 0) === s) : live(t);
 const playing = () => ['aim', 'play', 'intro', 'live', 'roundEnd'].includes(G.phase);
 
 function startMatch() {
@@ -1433,6 +1438,7 @@ function startMatch() {
   G.score = [0, 0];
   G.wave = 0;
   G.eventMega = false;
+  G.four = isFour();
   buildLevel(G.levelIdx);
   fx.pops = []; fx.puffs = []; fx.confetti = [];
   for (const tm of TEAMS) {
@@ -1483,9 +1489,12 @@ function spawnHanging(t) {
   for (const r of tm.hanging) removeRag(r);
   tm.hanging = [];
   const def = BODIES[tm.bodySel];
-  for (let i = 0; i < def.count; i++) {
+  // 4 Players: the crane carries a fighter (or two babies) for each player on the team
+  const per = G.four ? Math.min(def.count, 2) : def.count, n = G.four ? per * 2 : per;
+  for (let i = 0; i < n; i++) {
     const r = makeRag(t, tm.bodySel, tm.aimX, hangY(def.s), 'hang');
-    setKin(r, true); r.pose = 'hang'; r.slot = i - (def.count - 1) / 2; r.face = t ? -1 : 1;
+    setKin(r, true); r.pose = 'hang'; r.slot = i - (n - 1) / 2; r.face = t ? -1 : 1;
+    if (G.four) r.pl = i < per ? 0 : 1;
     tm.hanging.push(r);
   }
   placeHanging(t);
@@ -3743,6 +3752,9 @@ function chaosPick() {
   for (const m of list) { r -= chaosOf(m) ** 3; if (r <= 0) return m; }
   return list[0];
 }
+// 4 Players works on trampoline levels; these are left at one fighter a side (teammates share)
+const FOUR_SKIP = new Set([]);
+const fourOk = def => !def.engine && !FOUR_SKIP.has(def.id);
 function teamsFor(def) { return settings.mode === 'solo' && !def.vs ? [0] : [0, 1]; }
 function startRound(def) {
   G.mini = def;
@@ -3756,6 +3768,10 @@ function startRound(def) {
   G.cannonsOn = false; G.lavaOn = false; G.floorWater = false; G.zoneCall = -1; G.bigHead = false; G.dance = false; G.fric = null; G.eventMega = false; G.kingOn = -1; G.scrollAdd = 0;
   fx.pops = []; fx.puffs = []; fx.confetti = []; fx.says = []; fx.bolts = [];
   G.teams = teamsFor(def);
+  // 4 Players: two a side on trampoline levels that can take it; car and tower levels stay one a side (teammates share)
+  G.four = isFour() && fourOk(def);
+  if (isFour() && !G.four) padToast('One fighter a side here: teammates share', 2800);
+  for (const tm of [...TEAMS, ...P2]) for (const k in tm.held) tm.held[k] = false;
   for (const tm of TEAMS) { Object.assign(tm, mkTeam(tm.t)); tm.dropped = true; tm.aimX = -999; }
   G.phase = 'intro';
   for (const t of G.teams) spawnPlayer(t);
@@ -3780,10 +3796,21 @@ function startRound(def) {
 }
 function spawnPlayer(t) {
   if (G.eng && G.eng.spawn) return G.eng.spawn(t);
+  if (!G.four) return spawnOne(t);
+  // 4 Players: bring back whichever of the team's two players has no fighter
+  let first = null;
+  for (const s of [0, 1]) if (!TEAMS[t].active.some(o => !o.lost && (o.pl || 0) === s)) { const r = spawnOne(t, s); first = first || r; }
+  return first || live(t)[0];
+}
+function spawnOne(t, slot) {
   const def = G.mini, sp = (def.spawn && def.spawn[t]) || [];
-  const b = bed, x = sp[0] ?? (t ? b.x1 + (b.x2 - b.x1) * .72 : b.x1 + (b.x2 - b.x1) * .28), y = sp[1] ?? b.y - 280;
+  const b = bed;
+  let x = sp[0] ?? (t ? b.x1 + (b.x2 - b.x1) * .72 : b.x1 + (b.x2 - b.x1) * .28);
+  const y = sp[1] ?? b.y - 280;
+  if (slot != null) x += (slot ? 1 : -1) * 30;
   const r = makeRag(t, def.body || 'normal', x, y, 'air');
   r.active = true; r.face = t ? -1 : 1;
+  if (slot != null) r.pl = slot;
   const tm = TEAMS[t];
   tm.active = tm.active.filter(o => !o.lost).concat(r);
   if (def.startWeapon) { const k = pick(WEAPON_KEYS); r.weapon = { k, uses: WEAPONS[k].uses }; }
@@ -4170,12 +4197,20 @@ function teamDir(t) {
   if (settings.mode !== '2p' && t === 0) { const h2 = TEAMS[1].held; d += (h2.right ? 1 : 0) - (h2.left ? 1 : 0) + TEAMS[1].pad; }
   return clamp(d, -1, 1);
 }
+// 4 Players: the second player on each team has their own held flags
+const P2 = [{ held: { left: false, right: false, up: false, down: false } }, { held: { left: false, right: false, up: false, down: false } }];
+function p2Dir(t) {
+  const h = P2[t].held, d = (h.right ? 1 : 0) - (h.left ? 1 : 0);
+  return typeof xb_mirOn === 'function' && xb_mirOn() ? -d : d;
+}
+const ragDir = r => G.four && r.pl === 1 ? p2Dir(r.team) : teamDir(r.team);
 function frame(dt) {
   G.t += dt; G.st = G.t - dt;
   const mini = isMini();
   for (const tm of TEAMS) {
     if (mini) break;
-    const t = tm.t, human = !isCpu(t), dir = human ? teamDir(t) : 0;
+    // both players on a team share their crane
+    const t = tm.t, human = !isCpu(t), dir = human ? clamp(teamDir(t) + (G.four ? p2Dir(t) : 0), -1, 1) : 0;
     if (G.phase === 'aim' && !tm.dropped) {
       if (human && dir) tm.aimX = clamp(tm.aimX + dir * 320 * dt, railMin(), railMax());
       placeHanging(t);
@@ -4207,13 +4242,13 @@ function frame(dt) {
     }
     if (mini && r.seat) r.move = 0;
     else if (mini) {
-      if (r.active && !isCpu(r.team)) { const d = teamDir(r.team); r.move = d; if (d) r.face = d; }
+      if (r.active && !isCpu(r.team)) { const d = ragDir(r); r.move = d; if (d) r.face = d; }
       else if (G.phase === 'live') aiMini(r, dt);
       else r.move = 0;
       // the umbrella lets you float down gently
       if (r.weapon && r.weapon.k === 'umbrella' && !r.touch && vel(r.p.pelvis).y > 120) for (const p of r.list) addVel(p, 0, -vel(p).y * .06);
     } else if (r.active) {
-      if (!isCpu(r.team)) { const d = teamDir(r.team); r.move = d; if (d) r.face = d; }
+      if (!isCpu(r.team)) { const d = ragDir(r); r.move = d; if (d) r.face = d; }
       else aiThink(r, dt, true);
     } else { r.move = 0; aiThink(r, dt, false); }
     const v = vel(r.p.pelvis);
@@ -17290,6 +17325,7 @@ function draw() {
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('front');
   if (G.game === 'battle') drawRail();
   for (const tm of TEAMS) for (const r of tm.hanging) drawRag(r);
+  if (G.four) for (const r of rags) if (r.team < 2 && r.pl != null && !r.lost && (r.active || r.kin)) drawTag(r);
   drawAim();
   drawFx();
   ctx.restore();
@@ -17742,8 +17778,17 @@ function updateBedDisplay(dt) {
   }
 }
 
+// 4 Players: a small name tag over each player's fighter ("Red 1", "Blue 2")
+function drawTag(r) {
+  const h = r.p.head, txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = h.y - 30 * r.s - 16;
+  ctx.font = Math.round(12 * FDK) + 'px ' + FD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + 12;
+  ctx.fillStyle = INK; roundRect(h.x - w / 2 - 2, y - 11, w + 4, 22, 8); ctx.fill();
+  ctx.fillStyle = r.pl ? PCOL2[r.team] : PCOL[r.team]; roundRect(h.x - w / 2, y - 9, w, 18, 6); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillText(txt, h.x, y + 1);
+}
 function drawRag(r) {
-  const P = r.p, col = tc(r.team), s = r.s;
+  const P = r.p, col = G.four && r.pl === 1 && r.team < 2 ? PCOL2[r.team] : tc(r.team), s = r.s;
   const path = () => {
     ctx.beginPath();
     ctx.moveTo(P.pelvis.x, P.pelvis.y); ctx.lineTo(P.neck.x, P.neck.y);
@@ -18396,9 +18441,17 @@ function buildMenu() {
   [...$('#toSeg').children].forEach((b, i) => { b.textContent = o.vals[i] || 'You tell me'; b.setAttribute('aria-pressed', String((settings[o.key] || 0) === o.vals[i])); });
   $('#name1').value = settings.names[0]; $('#name2').value = settings.names[1];
   buildMenuNames();
-  for (const b of $('#modeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === settings.mode));
+  for (const b of $('#modeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === (isFour() ? '4p' : settings.mode)));
+  fourNote();
   for (const b of $('#rumbleSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === (settings.rumble !== false)));
   $('#rumbleField').hidden = !GP.seen;
+}
+// 4 Players: who goes where, and a nudge when there aren't enough controllers yet
+function fourNote() {
+  const pads = listPads().length;
+  $('#fourNote').hidden = !isFour();
+  $('#fourNote').textContent = 'Red 1, Blue 1, Red 2, Blue 2: each on their own controller, in the order they press a button (the keyboard can be Red 1 and Blue 1). Battle and trampoline levels are 2 against 2; car and tower levels are 1 against 1 and teammates share.'
+    + (pads < 3 ? ` ${pads ? 'Only ' + pads : 'No'} controller${pads === 1 ? '' : 's'} found: plug in 3 or 4.` : '');
 }
 function previewLevel() {
   G.game = settings.game;
@@ -18418,7 +18471,7 @@ function previewLevel() {
   renderHud();
 }
 function openMenu() {
-  G.phase = 'menu'; G.paused = false; syncPlayBtn(); $('#confirm').hidden = true;
+  G.phase = 'menu'; G.paused = false; G.four = false; syncPlayBtn(); $('#confirm').hidden = true;
   if (G.look) { G.look = null; applySkin(); buildIcons(); renderLooks(); padState[0] = {}; padState[1] = {}; }
   $('#banner').hidden = true;
   fx.confetti = []; G.toast = null;
@@ -18436,7 +18489,9 @@ function bindMenu() {
   $('#modeSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     ac(); sfx.click();
-    settings.mode = b.dataset.v;
+    // 4 Players is 2 Players with a second fighter on each team
+    settings.four = b.dataset.v === '4p';
+    settings.mode = settings.four ? '2p' : b.dataset.v;
     if (settings.mode !== '2p' && (settings.names[1] === 'Blue' || !settings.names[1])) settings.names[1] = 'Robo';
     if (settings.mode === '2p' && settings.names[1] === 'Robo') settings.names[1] = 'Blue';
     saveSettings(); buildMenu(); renderHud();
@@ -18493,7 +18548,8 @@ function buildMenuNames() {
   $('#keyBody1').innerHTML = one
     ? '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> move · <kbd>↑</kbd> or <kbd>W</kbd> jump · <kbd>↓</kbd> or <kbd>S</kbd> slam<br><kbd>Space</kbd>, <kbd>F</kbd> or <kbd>Enter</kbd> punch · <kbd>E</kbd> or <kbd>Shift</kbd> use item<br>On the crane: <kbd>↑</kbd>/<kbd>W</kbd> swap fighter, <kbd>↓</kbd>/<kbd>S</kbd> drop'
     : '<kbd>A</kbd> <kbd>D</kbd> move · <kbd>W</kbd> jump · <kbd>S</kbd> slam<br><kbd>F</kbd> punch · <kbd>E</kbd> use item<br>On the crane: <kbd>W</kbd> swap fighter, <kbd>S</kbd> drop';
-  $('#keyName2').textContent = nameOf(1);
+  $('#keyName2').textContent = nameOf(1) + (isFour() ? ' 1' : '');
+  if (isFour()) $('#keyName1').textContent = nameOf(0) + ' 1';
   $('#keyCard2').hidden = one;
   // with a controller in use the key card shows the controller's buttons instead
   const who = GP.seats.map((pi, k) => pi == null ? null : `Controller ${k + 1}: ${k >= 2 && !isFour() && !one ? nameOf(seatTeam(k)) + ' (helping)' : seatName(k)}`).filter(Boolean);
@@ -18511,13 +18567,13 @@ const KEYMAP = {
   Enter: [1, 'punch'], NumpadEnter: [1, 'punch'], Slash: [1, 'punch'], Numpad0: [1, 'punch'], KeyL: [1, 'punch'],
   ShiftRight: [1, 'item'], Period: [1, 'item'], Numpad1: [1, 'item'], KeyK: [1, 'item'],
 };
-function press(t, a) {
+function press(t, a, slot = 0) {
   if (settings.mode !== '2p') t = 0;
   if (isCpu(t) || !playing()) return;
   ac();
   const tm = TEAMS[t];
   if (isMini()) {
-    const lv = live(t), np = G.mini && G.mini.noPunch;
+    const lv = livePl(t, slot), np = G.mini && G.mini.noPunch;
     if (G.eng && G.eng.press && G.eng.press(t, a, lv)) return;
     if (a === 'up') lv.forEach(jump);
     else if (a === 'down') lv.forEach(slam);
@@ -18533,7 +18589,7 @@ function press(t, a) {
     else if (a === 'down' || a === 'punch') dropTeam(t);
     return;
   }
-  const lv = live(t);
+  const lv = livePl(t, slot);
   if (a === 'up') lv.forEach(jump);
   else if (a === 'down') lv.forEach(slam);
   else if (a === 'punch') lv.forEach(r => attack(r, 1));
@@ -18563,7 +18619,7 @@ addEventListener('keyup', e => {
   if (m && (m[1] === 'left' || m[1] === 'right')) TEAMS[m[0]].held[m[1]] = false;
   if (m && (m[1] === 'up' || m[1] === 'down')) TEAMS[settings.mode !== '2p' ? 0 : m[0]].held[m[1]] = false;
 });
-addEventListener('blur', () => { for (const tm of TEAMS) { tm.held.left = tm.held.right = tm.held.up = tm.held.down = false; tm.pad = 0; } });
+addEventListener('blur', () => { for (const tm of [...TEAMS, ...P2]) { tm.held.left = tm.held.right = tm.held.up = tm.held.down = false; tm.pad = 0; } });
 
 // ================= controllers =================
 // Xbox-style controllers through the Gamepad API ("standard" mapping), polled once a frame from the main loop.
@@ -18623,12 +18679,12 @@ function padGone(i) {
   const stop = playing() && !G.paused && $('#confirm').hidden;
   if (stop) togglePause(true);
   padToast(`Controller ${s + 1} unplugged${stop ? ': paused' : ''}`, 3200);
-  buildMenuNames();
+  buildMenuNames(); fourNote();
 }
 function pollPads(dt) {
   const pads = listPads(), here = new Set(pads.map(p => p.index));
   for (const i of [...GP.known]) if (!here.has(i)) padGone(i);
-  for (const p of pads) if (!GP.known.has(p.index)) { GP.known.add(p.index); GP.seen = true; $('#rumbleField').hidden = false; }
+  for (const p of pads) if (!GP.known.has(p.index)) { GP.known.add(p.index); GP.seen = true; $('#rumbleField').hidden = false; fourNote(); }
   for (const p of pads) {
     const i = p.index, s = readPad(p), o = GP.prev[i] || {};
     GP.prev[i] = s;
@@ -18638,7 +18694,7 @@ function pollPads(dt) {
       if (!s.any || o.any) continue;
       seat = padJoin(i);
       if (seat < 0) continue;
-      padToast(joinText(seat)); buildMenuNames();
+      padToast(joinText(seat)); buildMenuNames(); fourNote();
     }
     const moved = ['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'start', 'up', 'down', 'left', 'right'].some(k => s[k] && !o[k]);
     if (moved) padUsed();
@@ -18794,18 +18850,19 @@ addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointe
 function padPlay(i, seat, s, o) {
   if (!playing() || G.paused) { padRelease(i); return; }
   const edge = k => s[k] && !o[k];
-  const t = seatTeam(seat);
-  padHold(i, TEAMS[t], { left: s.left, right: s.right, up: s.up || s.a, down: s.down || s.b });
+  const t = seatTeam(seat), slot = G.four ? seatSlot(seat) : 0;
+  // in a 4-player round the second player on a team steers their own fighter; otherwise teammates share
+  padHold(i, slot ? P2[t] : TEAMS[t], { left: s.left, right: s.right, up: s.up || s.a, down: s.down || s.b });
   // on the crane A drops the fighter (up swaps it, as on the keyboard); everywhere else A jumps
   const crane = !isMini() && G.phase === 'aim' && !TEAMS[t].dropped;
   // Start pauses (and the pause bar opens the menu); View skips the level
   if (edge('start')) { if ($('#confirm').hidden) togglePause(true); return; }
   if (edge('view')) { skipLevel(); return; }
-  if (edge('a')) press(t, crane ? 'punch' : 'up');
-  if (edge('up')) press(t, 'up');
-  if (edge('b') || edge('down')) press(t, 'down');
-  if (edge('x')) press(t, 'punch');
-  if (edge('y') || edge('rb')) press(t, 'item');
+  if (edge('a')) press(t, crane ? 'punch' : 'up', slot);
+  if (edge('up')) press(t, 'up', slot);
+  if (edge('b') || edge('down')) press(t, 'down', slot);
+  if (edge('x')) press(t, 'punch', slot);
+  if (edge('y') || edge('rb')) press(t, 'item', slot);
 }
 
 // on-screen pads
