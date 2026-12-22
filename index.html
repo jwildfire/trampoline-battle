@@ -1642,7 +1642,7 @@ function loseBody(r, cause) {
   shake(9);
   sfx.splat(); sfx.point();
   G.slow = .45; G.slowT = .5;
-  if (settings.target && G.score[scorer] >= settings.target) { G.phase = 'over'; G.overT = 1.6; G.winner = scorer; }
+  if (settings.target && G.score[scorer] >= settings.target) { G.phase = 'over'; G.overT = 1.6; G.winner = scorer; finalSlowMo(); winnerParty(scorer); }
   else setTimeout(() => { if (playing()) give(r.team, pick(REWARDS), 'Revenge'); }, 700);
   renderHud();
 }
@@ -3997,6 +3997,10 @@ function endRound(winner, info) {
     sub = `${nameOf(0)} ${G.score[0]} – ${G.score[1]} ${nameOf(1)}`;
   }
   G.toast = { text, sub, color, t: 0, dur: 2.8 };
+  if (winner != null) {
+    winnerParty(winner);
+    if (!solo && !unlimited() && G.game !== 'endless' && G.score[winner] >= (G.game === 'pileup' ? settings.pileRounds : settings.rounds)) finalSlowMo();
+  }
   if (winner != null) { sfx.cheer(); for (let i = 0; i < 40; i++) fx.confetti.push({ x: rand(0, W), y: rand(-200, -10), vx: rand(-40, 40), vy: rand(60, 220), a: rand(0, 6), va: rand(-6, 6), c: pick([color, '#ffc928', '#ffffff']) }); }
   else sfx.splat();
   renderHud();
@@ -4389,6 +4393,19 @@ function hitStop(sec) { if (settings.shake !== false && !reduceMotion) G.hitStop
 // the fighter who was hit flashes white for a moment
 function hitFlash(r) { if (r) r.flashT = G.t + .11; }
 // knockout: a star burst, a ring and a puff of team-colored bits
+// the winners: a fountain of confetti in their colors shoots up from their fighters, and their controllers buzz
+function winnerParty(t) {
+  if (t == null || t > 1) return;
+  const who = rags.filter(r => r.team === t && !r.lost && !r.npc && r.p && isFinite(r.p.pelvis.x));
+  const spots = who.length ? who.map(r => [G.eng ? r.p.pelvis.x : clamp(r.p.pelvis.x, 40, W - 40), G.eng ? r.p.pelvis.y : clamp(r.p.pelvis.y, 60, GROUND - 20)]) : [[W / 2, GROUND - 120]];
+  for (const [x, y] of spots) {
+    for (let i = 0; i < 60 / spots.length; i++) fx.confetti.push({ x, y, vx: rand(-280, 280), vy: -rand(420, 820), g: 700, a: rand(0, 6), va: rand(-9, 9), c: pick([PCOL[t], PCOL[t], PCOL_LIGHT[t], '#ffc928', '#ffffff']) });
+    fx.rings.push({ x, y, R: 160, t: 0 });
+  }
+  rumble(t, .35, .7, 320);
+}
+// the knockout that wins the match plays out in slow motion
+function finalSlowMo() { G.slow = .3; G.slowT = 1.1; }
 function koBurst(x, y, col) {
   burst(x, y, 3); fx.rings.push({ x, y, R: 120, t: 0 });
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; fx.puffs.push({ x, y, vx: Math.cos(a) * rand(220, 380), vy: Math.sin(a) * rand(220, 380) - 120, r: rand(4, 7), t: 0, life: rand(.45, .7), color: i % 2 ? col : '#ffffff' }); }
@@ -4411,7 +4428,7 @@ function updateFx(dt) {
   fx.hats = fx.hats.filter(h => h.t < 1.6);
   for (const p of fx.puffs) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.vx *= .96; }
   fx.puffs = fx.puffs.filter(p => p.t < p.life);
-  for (const c of fx.confetti) { c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (c.y > H + 20) { c.y = -10; c.x = rand(0, W); } }
+  for (const c of fx.confetti) { c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (c.g) { c.vy = Math.min(c.vy + c.g * dt, 160); c.vx *= Math.pow(.4, dt); } if (c.y > H + 20) { c.y = -10; c.x = rand(0, W); } }
   if (toastCur) { toastCur.t += dt; if (toastCur.t > toastEnd(toastCur)) nextToast(); }
   for (const b of fx.bolts) b.t += dt;
   fx.bolts = fx.bolts.filter(b => b.t < .35);
