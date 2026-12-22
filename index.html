@@ -17232,9 +17232,9 @@ const ART = {
 // ================= skins =================
 // A skin changes how the game looks and sounds, never how it plays (see the Skin Design Brief).
 const SKINS = {
-  comics: { label: 'Sunday Comics', team: ['#ec4a2f', '#2f6fe0'], light: ['#ffd9cf', '#d6e4ff'], font: 'Bungee, "Arial Black", Impact, sans-serif', fk: 1 },
-  arcade: { label: '8-Bit Arcade', team: ['#ff77a8', '#29adff'], light: ['#ffccaa', '#c2c3c7'], font: '"Press Start 2P", "Courier New", monospace', fk: .62 },
-  crayon: { label: 'Fridge Crayon', team: ['#e8392b', '#2b5fd9'], light: ['#ffd9cf', '#d6e4ff'], font: '"Gochi Hand", "Comic Sans MS", cursive', fk: 1.25 },
+  comics: { label: 'Sunday Comics', team2: ['#a3220f', '#1b3d9e'], team: ['#ec4a2f', '#2f6fe0'], light: ['#ffd9cf', '#d6e4ff'], font: 'Bungee, "Arial Black", Impact, sans-serif', fk: 1 },
+  arcade: { label: '8-Bit Arcade', team2: ['#ff004d', '#83769c'], team: ['#ff77a8', '#29adff'], light: ['#ffccaa', '#c2c3c7'], font: '"Press Start 2P", "Courier New", monospace', fk: .62 },
+  crayon: { label: 'Fridge Crayon', team2: ['#a3220f', '#1b3d9e'], team: ['#e8392b', '#2b5fd9'], light: ['#ffd9cf', '#d6e4ff'], font: '"Gochi Hand", "Comic Sans MS", cursive', fk: 1.25 },
 };
 const SKIN_ORDER = ['comics', 'arcade', 'crayon'];
 let FD = SKINS.comics.font, FDK = 1;
@@ -17252,7 +17252,7 @@ function randomLook() {
 }
 function applySkin() {
   const sk = SKINS[skin()] || SKINS.comics;
-  PCOL[0] = sk.team[0]; PCOL[1] = sk.team[1]; PCOL_LIGHT[0] = sk.light[0]; PCOL_LIGHT[1] = sk.light[1];
+  PCOL[0] = sk.team[0]; PCOL[1] = sk.team[1]; PCOL2[0] = sk.team2[0]; PCOL2[1] = sk.team2[1]; PCOL_LIGHT[0] = sk.light[0]; PCOL_LIGHT[1] = sk.light[1];
   FD = sk.font; FDK = sk.fk;
   document.body.dataset.skin = skin();
   document.documentElement.style.setProperty('--red', sk.team[0]);
@@ -17367,7 +17367,7 @@ function draw() {
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('front');
   if (G.game === 'battle') drawRail();
   for (const tm of TEAMS) for (const r of tm.hanging) drawRag(r);
-  if (G.four) for (const r of rags) if (tagShown(r)) drawTag(r);
+  if (G.four) { layoutTags(); for (const r of rags) if (tagShown(r)) drawTag(r); }
   drawAim();
   drawFx();
   ctx.restore();
@@ -17822,12 +17822,28 @@ function updateBedDisplay(dt) {
 
 // 4 Players: a small name tag over each player's fighter ("Red 1", "Blue 2")
 function drawTag(r) {
-  const h = r.p.head, txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = h.y - 30 * r.s - 16;
-  ctx.font = Math.round(12 * FDK) + 'px ' + FD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(txt).width + 12;
-  ctx.fillStyle = INK; roundRect(h.x - w / 2 - 2, y - 11, w + 4, 22, 8); ctx.fill();
-  ctx.fillStyle = r.pl ? PCOL2[r.team] : PCOL[r.team]; roundRect(h.x - w / 2, y - 9, w, 18, 6); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillText(txt, h.x, y + 1);
+  const h = r.p.head, txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = r.tagY ?? h.y - 30 * r.s - 16;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const fs = labelPx(14 * FDK); ctx.font = fs + 'px ' + FD;
+  const w = ctx.measureText(txt).width + 14, hh = Math.max(20, fs + 8);
+  ctx.fillStyle = INK; roundRect(h.x - w / 2 - 2, y - hh / 2 - 2, w + 4, hh + 4, 8); ctx.fill();
+  ctx.fillStyle = r.pl ? PCOL2[r.team] : PCOL[r.team]; roundRect(h.x - w / 2, y - hh / 2, w, hh, 6); ctx.fill();
+  outlinedText(txt, h.x, y + 1, fs, FD, '#ffffff', null, 0);
+  r.tagW = w + 4; r.tagH = hh + 4;
+}
+// name tags stack up instead of covering each other when fighters bunch together
+function layoutTags() {
+  const list = rags.filter(tagShown).sort((a, b) => b.p.head.y - a.p.head.y), done = [];
+  for (const r of list) {
+    const h = r.p.head, w = r.tagW || 80, hh = r.tagH || 24;
+    let y = h.y - 30 * r.s - 16;
+    for (let n = 0; n < 4; n++) {
+      const hit = done.find(q => Math.abs(q.x - h.x) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + hh) / 2);
+      if (!hit) break;
+      y = hit.y - (hit.h + hh) / 2 - 1;
+    }
+    r.tagY = y; done.push({ x: h.x, y, w, h: hh });
+  }
 }
 function drawRag(r) {
   const P = r.p, col = G.four && r.pl === 1 && r.team < 2 ? PCOL2[r.team] : tc(r.team), s = r.s;
@@ -17852,19 +17868,23 @@ function drawRag(r) {
   }
   if (r.back && r.back !== 'tutu') drawBack(r);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(6, 10 * s); path(); ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = Math.max(3.5, 6 * s); path(); ctx.stroke();
+  // bold limbs inside a team-colored outline, so Red and Blue read at a glance in a scramble
+  // (the computer's crowd fighters get the plain ink outline, so the players stand out from them)
+  const halo = r.team < 2 ? tc(r.team) : INK;
+  ctx.strokeStyle = halo; ctx.lineWidth = Math.max(13, 19 * s); path(); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(9, 13.5 * s); path(); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(5.5, 8.5 * s); path(); ctx.stroke();
   // teams also differ in pattern, not just color: stripes in 8-Bit Arcade, scribbles in Fridge Crayon
   if (r.team === 1 && skin() !== 'comics') {
     ctx.save(); ctx.strokeStyle = skin() === 'arcade' ? '#fff1e8' : 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(1.5, 2.4 * s);
     ctx.setLineDash(skin() === 'arcade' ? [4, 4] : [2, 5, 7, 3]); path(); ctx.stroke(); ctx.restore();
   }
   if (r.back === 'tutu') drawTutu(r);
-  for (const f of [P.fL, P.fR]) { circle(f.x, f.y + 1, 6.5 * s, INK); circle(f.x, f.y + 1, 4 * s, '#fff'); }
+  for (const f of [P.fL, P.fR]) { circle(f.x, f.y + 1, 9.5 * s, halo); circle(f.x, f.y + 1, 7.5 * s, INK); circle(f.x, f.y + 1, 4.6 * s, '#fff'); }
   if (r.kind === 'fat') {
     // the belly
     const bx = P.neck.x * .4 + P.pelvis.x * .6, by = P.neck.y * .4 + P.pelvis.y * .6, br = 17 * s;
-    circle(bx, by, br + 3, INK); circle(bx, by, br, col); circle(bx - br * .35, by - br * .35, br * .3, 'rgba(255,255,255,.35)');
+    circle(bx, by, br + 6, halo); circle(bx, by, br + 3, INK); circle(bx, by, br, col); circle(bx - br * .35, by - br * .35, br * .3, 'rgba(255,255,255,.35)');
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bx + r.face * 3, by + br * .3, 2.2, 0, Math.PI * 2); ctx.stroke();
   }
   if (r.kind === 'monkey') {
@@ -17878,8 +17898,8 @@ function drawRag(r) {
   for (const h of [P.hL, P.hR]) {
     if (h === front && r.punchT > 0) {
       const mg = r.mega || G.eventMega, gr = (mg ? 11 : 7.5) * s;
-      circle(h.x, h.y, gr + 2.5, INK); circle(h.x, h.y, gr, mg ? '#e53935' : col);
-    } else { circle(h.x, h.y, 5 * s, INK); circle(h.x, h.y, 3 * s, tcl(r.team)); }
+      circle(h.x, h.y, gr + 5, halo); circle(h.x, h.y, gr + 2.5, INK); circle(h.x, h.y, gr, mg ? '#e53935' : col);
+    } else { circle(h.x, h.y, 8.5 * s, halo); circle(h.x, h.y, 6.5 * s, INK); circle(h.x, h.y, 4 * s, tcl(r.team)); }
   }
   if (r.weapon && !r.lost) {
     const wd = WEAPONS[r.weapon.k];
@@ -17898,8 +17918,8 @@ function drawRag(r) {
   const look = r.face || 1;
   const v = vel(P.pelvis), sp = Math.hypot(v.x, v.y);
   const hk = (G.bigHead || r.bigHeadT > G.t) && !r.kin ? 1.9 : 1;
-  ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(ang); ctx.scale(s * hk, s * hk);
-  circle(0, 0, 14.5, INK); circle(0, 0, 11.5, '#fff8ee');
+  ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(ang); ctx.scale(s * hk * 1.12, s * hk * 1.12);
+  circle(0, 0, 17.5, halo); circle(0, 0, 14.5, INK); circle(0, 0, 11.5, '#fff8ee');
   ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'butt';
   ctx.beginPath(); ctx.arc(0, 0, 9.5, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-look * 10, -6); ctx.lineTo(-look * 20, -10 + Math.sin(G.t * 20 + r.wobble) * 2); ctx.lineTo(-look * 19, -2); ctx.fill();
@@ -18240,33 +18260,47 @@ function drawFx() {
   // labels never sit on each other: banners, name tags and speech bubbles are placed first, then each pop-up word
   // (oldest first) steps up out of the way of anything already there, easing to its spot so it slides instead of jumping
   const cam = G.cam || { x: 0, y: 0, z: 1 }, arcade = skin() === 'arcade';
+  const top = G.eng ? -1e9 : isMini() && G.mini && G.phase !== 'menu' ? 46 : 4;
   const placed = bannerBoxes().map(b => ({ x0: b.x0 / cam.z + cam.x, x1: b.x1 / cam.z + cam.x, y0: b.y0 / cam.z + cam.y, y1: b.y1 / cam.z + cam.y, ban: true }));
   if (G.four) for (const r of rags) if (tagShown(r)) placed.push(tagBox(r));
   ctx.font = '800 13px Nunito, ui-rounded, sans-serif';
   const bubbles = fx.says.map(b => {
-    const r = b.r, hx = r.p.head.x, hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18 - (tagShown(r) ? 26 : 0);
-    const w = ctx.measureText(b.text).width + 16, x = clamp(hx, w / 2 + 6, W - w / 2 - 6), y = clamp(hy, 26, H - 30);
+    const r = b.r, hx = r.p.head.x;
+    let hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18;
+    if (tagShown(r) && r.tagY != null) hy = Math.min(hy, r.tagY - (r.tagH || 24) / 2 - 24);
+    const w = ctx.measureText(b.text).width + 16, x = clamp(hx, w / 2 + 6, W - w / 2 - 6), lo = G.eng ? 26 : Math.max(26, top + 16);
+    let y = clamp(hy, lo, H - 30);
+    for (let n = 0; n < 4; n++) {
+      const hit = placed.find(q => x + w / 2 + 2 > q.x0 && x - w / 2 - 2 < q.x1 && y + 22 > q.y0 && y - 13 < q.y1);
+      if (!hit || hit.y0 - 23 < lo) break;
+      y = hit.y0 - 23;
+    }
     placed.push({ x0: x - w / 2 - 2, x1: x + w / 2 + 2, y0: y - 13, y1: y + 22 });
     return { b, hx, w, x, y };
   });
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const p of fx.pops) {
+  // the players' own words get first pick of the space; the crowd's words go where there is room left
+  const order = fx.pops.filter(p => !(p.who && p.who.npc)).concat(fx.pops.filter(p => p.who && p.who.npc));
+  for (const p of order) {
     const k = p.t / 1.2, s = p.size * (p.t < .12 ? .5 + p.t / .12 * .6 : 1.1 - k * .15);
     const fs = labelPx(s * FDK);
     ctx.font = `${fs}px ${FD}`;
     const w = ctx.measureText(p.text).width + 10, h = fs + 8;
     const x = G.eng ? p.x : clamp(p.x, w / 2 + 4, W - w / 2 - 4);
-    let y = p.y;
+    let y = Math.max(p.y, top + h / 2), ok = false;
     for (let n = 0; n < 8; n++) {
       const hit = placed.find(b => x + w / 2 > b.x0 && x - w / 2 < b.x1 && y + h / 2 > b.y0 && y - h / 2 < b.y1);
-      if (!hit) break;
+      if (!hit) { ok = true; break; }
       y = hit.ban && y > (hit.y0 + hit.y1) / 2 ? hit.y1 + h / 2 + 2 : hit.y0 - h / 2 - 2;
     }
-    if (!G.eng) y = Math.max(y, h / 2 + 4);
+    // no free spot nearby: this word bows out (quickly fading) rather than landing on top of another
+    if (y - h / 2 < top || Math.abs(y - p.y) > 150) ok = false;
+    p.va = (p.va || 0) + ((ok ? 1 : 0) - (p.va || 0)) * .4;
+    if (!ok) { if (p.va < .08) continue; y = p.y + (p.dy || 0); }
     p.dy = p.dy == null ? y - p.y : p.dy + (y - p.y - p.dy) * .3;
     const py = p.y + p.dy;
-    placed.push({ x0: x - w / 2, x1: x + w / 2, y0: py - h / 2, y1: py + h / 2 });
-    ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1;
+    if (ok) placed.push({ x0: x - w / 2, x1: x + w / 2, y0: py - h / 2, y1: py + h / 2 });
+    ctx.globalAlpha = (k > .7 ? (1 - k) / .3 : 1) * p.va;
     ctx.save(); ctx.translate(x, py); if (!arcade) ctx.rotate(p.rot || 0);
     outlinedText(p.text, 0, 0, fs, FD, p.color, INK, Math.max(4, s / 5));
     ctx.restore();
@@ -18310,12 +18344,13 @@ function bannerBoxes() {
     out.push({ x0: W / 2 - w / 2, x1: W / 2 + w / 2, y0: 250 - 38, y1: 250 + (t.sub ? 62 : 36) });
   }
   if (G.phase === 'roundEnd' && isMini()) out.push({ x0: W / 2 - 170, x1: W / 2 + 170, y0: 340, y1: 380 });
+  if (isMini() && G.mini && G.phase !== 'menu') { const cx = G.mini.hudX || W / 2; out.push({ x0: cx - 170, x1: cx + 170, y0: 0, y1: 44 }); }
   return out;
 }
 function tagShown(r) { return G.four && r.team < 2 && r.pl != null && !r.lost && (r.active || r.kin); }
 function tagBox(r) {
-  const h = r.p.head, y = h.y - 30 * r.s - 16;
-  return { x0: h.x - 46, x1: h.x + 46, y0: y - 12, y1: y + 12 };
+  const h = r.p.head, y = r.tagY ?? h.y - 30 * r.s - 16, w = (r.tagW || 92) / 2, hh = (r.tagH || 24) / 2;
+  return { x0: h.x - w, x1: h.x + w, y0: y - hh, y1: y + hh };
 }
 function drawPaused() {
   ctx.fillStyle = 'rgba(22,19,44,.35)'; ctx.fillRect(0, 0, W, H);
