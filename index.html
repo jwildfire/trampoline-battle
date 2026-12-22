@@ -358,6 +358,9 @@ body.gp .keys .keycard:not(.g) { display: none; }
             <div class="field"><span class="lab">Items</span>
               <div class="seg" id="itemSeg"><button data-v="random" title="Shuffle"><svg class="shuf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c4 0 6-10 10-10h4M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><span class="sr">Shuffle</span></button><button data-v="pixel">Pixel</button><button data-v="sticker">Sticker</button></div>
             </div>
+            <div class="field" id="shakeField"><span class="lab">Screen shake</span>
+              <div class="seg" id="shakeSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
+            </div>
             <div class="field" id="rumbleField" hidden><span class="lab">Controller rumble</span>
               <div class="seg" id="rumbleSeg"><button data-v="on">On</button><button data-v="off">Off</button></div>
             </div>
@@ -538,7 +541,7 @@ const LEVELS = [
 ];
 
 // ================= settings =================
-const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, four: false };
+const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, shake: true, four: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('tb3-settings') || '{}')); } catch (e) {}
 // new defaults: rounds are "you tell me" and everything else shuffles
 if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', mini: 'random', level: 'random' });
@@ -1134,6 +1137,8 @@ function bedImpact(p, speed, bd = bed) {
     if (b.boingCD > 0) return;
     b.boingCD = .3;
     sfx.boing(clamp(speed / 1400, .15, 1));
+    // squash and stretch, and a little dust where the feet land
+    if (speed > 260) { b.sqT = G.t; b.sqK = clamp(speed / 1300, .25, 1); puffs(p.x, p.y + 4, 2 + Math.round(4 * b.sqK), 'rgba(255,255,255,.85)'); }
     if (speed > 800) pop(pick(['BOING!', 'SPROING!', 'BOINGG!']), p.x, p.y - 40, '#ffe14d', 22, b);
   } else if (b.type === 'item') {
     if (b.kind === 'cow' && speed > 350) {
@@ -1158,6 +1163,7 @@ function shockwave(r, speed, onBody) {
     if (d > R || pel.y < bd.y - 170 || pel.y > bd.y + 80) continue;
     const f = (1 - d / R) * str * massK(o);
     pushBody(o, (Math.sign(dx) || 1) * 300 * f, -560 * f);
+    if (f > .5) hitFlash(o);
     if (f > .5 && Math.random() < .3) say(o, 'fly', 1.3);
   }
   for (const it of items) {
@@ -1172,6 +1178,9 @@ function shockwave(r, speed, onBody) {
   puffs(x, bd.y, 10, '#ffffff');
   shake(4 + 5 * str);
   sfx.slam(str);
+  r.sqT = G.t; r.sqK = 1.2;
+  if (!r.npc) rumble(r.team, .3 + .25 * Math.min(str, 1.4), .5, 140, r.pl);
+  if (str > 1.05) hitStop(.05);
 }
 function cowQuake(cow, speed, bd = bed) {
   const x = cow.p.x, str = clamp(speed / 900, .6, 1.3);
@@ -1252,6 +1261,8 @@ function punch(r, strength, extra = 0, words = null, wdef = null) {
     pop(words ? pick(words) : mega > 1 ? 'MEGA POW!' : r.kind === 'monkey' ? pick(['SLAP!', 'OOK!', 'BONK!']) : pick(['POW!', 'BAM!', 'WHAM!', 'BONK!', 'THWACK!']), hx + r.face * 10, hy - 20, tc(r.team), 18 + 10 * Math.min(big, 2), r);
     sfx.punch(clamp(big / 2, .3, 1));
     shake(2 + 4 * Math.min(big, 2));
+    hitFlash(hit);
+    if (big >= 1.8) hitStop(.04 + .02 * Math.min(big - 1.8, 1.5));
     puffs(hx + r.face * 14, hy, 5, '#ffffff');
     burst(hx + r.face * 12, hy, Math.min(big, 2));
     if (Math.random() < .4) { hit.sayUntil = 0; say(hit, 'ouch', 1.4); }
@@ -1583,6 +1594,7 @@ function loseBody(r, cause) {
   r.lost = true; r.lostT = 0; r.move = 0; r.slam = false;
   if (!r.npc) rumble(r.team, 1, 1, 380, r.pl);
   const p = r.p.pelvis;
+  if (!r.npc) { koBurst(G.eng ? p.x : clamp(p.x, 20, W - 20), G.eng ? p.y : Math.min(p.y, GROUND - 6), tc(r.team)); hitStop(.07); }
   const word = cause === 'wall' ? 'ZAP!' : cause === 'zap' ? 'ZAPPED!' : cause === 'space' ? 'BYE!' : cause === 'lava' ? 'SIZZLE!' : cause === 'water' ? 'SPLASH!' : level.groundWord || pick(['SPLAT!', 'KER-SPLAT!', 'FLOMP!']);
   pop(word, G.eng ? p.x : clamp(p.x, 70, W - 70), G.eng ? p.y - 30 : clamp(p.y - 30, 70, GROUND - 40), '#ffffff', r.npc ? 26 : 40);
   if (isMini()) {
@@ -4343,7 +4355,18 @@ function pop(text, x, y, color, size, who) {
 }
 function puffs(x, y, n, color) { for (let i = 0; i < n; i++) fx.puffs.push({ x, y, vx: rand(-160, 160), vy: rand(-220, 40), r: rand(4, 10), t: 0, life: rand(.4, .8), color }); }
 function burst(x, y, k) { fx.bursts.push({ x, y, k: .7 + .4 * k, t: 0, rot: rand(0, 6) }); }
-function shake(a) { if (!reduceMotion) shakeAmt = Math.max(shakeAmt, a); }
+// screen shake grows with the hit but never past a cap, and the Screen shake setting (or reduced motion) turns it off
+const SHAKE_CAP = 13;
+function shake(a) { if (!reduceMotion && settings.shake !== false && isFinite(a)) shakeAmt = Math.min(SHAKE_CAP, Math.max(shakeAmt, a)); }
+// a few frames' freeze on the biggest hits, so they land with a thump
+function hitStop(sec) { if (settings.shake !== false && !reduceMotion) G.hitStop = Math.max(G.hitStop || 0, Math.min(.09, sec)); }
+// the fighter who was hit flashes white for a moment
+function hitFlash(r) { if (r) r.flashT = G.t + .11; }
+// knockout: a star burst, a ring and a puff of team-colored bits
+function koBurst(x, y, col) {
+  burst(x, y, 3); fx.rings.push({ x, y, R: 120, t: 0 });
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; fx.puffs.push({ x, y, vx: Math.cos(a) * rand(220, 380), vy: Math.sin(a) * rand(220, 380) - 120, r: rand(4, 7), t: 0, life: rand(.45, .7), color: i % 2 ? col : '#ffffff' }); }
+}
 function updateFx(dt) {
   for (const p of fx.pops) {
     p.t += dt;
@@ -17846,7 +17869,14 @@ function layoutTags() {
   }
 }
 function drawRag(r) {
-  const P = r.p, col = G.four && r.pl === 1 && r.team < 2 ? PCOL2[r.team] : tc(r.team), s = r.s;
+  const P = r.p, flash = r.flashT > G.t, col = flash ? '#ffffff' : G.four && r.pl === 1 && r.team < 2 ? PCOL2[r.team] : tc(r.team), s = r.s;
+  // squash on landing, then a springy stretch, pivoting on the feet
+  const sqt = G.t - (r.sqT ?? -9);
+  ctx.save();
+  if (sqt >= 0 && sqt < .4 && !reduceMotion) {
+    const k = clamp((r.sqK || .5) * Math.exp(-sqt * 9) * Math.cos(sqt * 26), -1, 1.2), px = P.pelvis.x, py = Math.max(P.fL.y, P.fR.y);
+    ctx.translate(px, py); ctx.scale(1 + .2 * k, 1 - .2 * k); ctx.translate(-px, -py);
+  }
   const path = () => {
     ctx.beginPath();
     ctx.moveTo(P.pelvis.x, P.pelvis.y); ctx.lineTo(P.neck.x, P.neck.y);
@@ -17870,7 +17900,7 @@ function drawRag(r) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // bold limbs inside a team-colored outline, so Red and Blue read at a glance in a scramble
   // (the computer's crowd fighters get the plain ink outline, so the players stand out from them)
-  const halo = r.team < 2 ? tc(r.team) : INK;
+  const halo = flash ? '#ffffff' : r.team < 2 ? tc(r.team) : INK;
   ctx.strokeStyle = halo; ctx.lineWidth = Math.max(13, 19 * s); path(); ctx.stroke();
   ctx.strokeStyle = INK; ctx.lineWidth = Math.max(9, 13.5 * s); path(); ctx.stroke();
   ctx.strokeStyle = col; ctx.lineWidth = Math.max(5.5, 8.5 * s); path(); ctx.stroke();
@@ -17957,6 +17987,7 @@ function drawRag(r) {
     ctx.fillStyle = INK; tri(ax - 9, ay - 9, ax + 9, ay - 9, ax, ay + 4);
     ctx.fillStyle = col; tri(ax - 6, ay - 7, ax + 6, ay - 7, ax, ay + 1);
   }
+  ctx.restore();
 }
 
 // hats sit on a head of radius 11.5 drawn at the origin, facing `look`
@@ -18573,6 +18604,7 @@ function buildMenu() {
   buildMenuNames();
   for (const b of $('#modeSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === (isFour() ? '4p' : settings.mode)));
   fourNote();
+  for (const b of $('#shakeSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === (settings.shake !== false)));
   for (const b of $('#rumbleSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === (settings.rumble !== false)));
   $('#rumbleField').hidden = !GP.seen;
 }
@@ -18647,6 +18679,10 @@ function bindMenu() {
   $('#itemSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLook('items', b.dataset.v); });
   $('#skinBtn').addEventListener('click', () => setLook('skin', SKIN_ORDER[(SKIN_ORDER.indexOf(skin()) + 1) % SKIN_ORDER.length]));
   $('#itemBtn').addEventListener('click', () => setLook('items', itemStyle() === 'sticker' ? 'pixel' : 'sticker'));
+  $('#shakeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    ac(); sfx.click(); settings.shake = b.dataset.v === 'on'; saveSettings(); buildMenu();
+  });
   $('#rumbleSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     ac(); sfx.click(); settings.rumble = b.dataset.v === 'on'; saveSettings(); buildMenu();
@@ -19053,6 +19089,7 @@ function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   if (G.slowT > 0) { G.slowT -= dt; if (G.slowT <= 0) G.slow = 1; }
   acc += dt * G.slow;
+  if (G.hitStop > 0) { G.hitStop -= dt; acc = 0; }
   let steps = 0;
   // one bad frame should never freeze the game, so keep looping even if something throws
   if (G.paused) acc = 0;
