@@ -1,0 +1,192 @@
+// Checks controller support with fake controllers (no real pad needed).
+// Run from the repo folder:  node tools/check-gamepad.mjs [chromium firefox webkit]
+// Needs Playwright somewhere on disk; set PLAYWRIGHT_DIR to a folder whose node_modules has it
+// (default: ~/Documents/games/gameon). Nothing is installed. Screenshots go to SHOTS_DIR if it is set.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import net from 'node:net';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PW_DIR = process.env.PLAYWRIGHT_DIR || path.join(os.homedir(), 'Documents/games/gameon');
+const require = createRequire(path.join(PW_DIR, 'package.json'));
+const pw = require('playwright');
+const SHOTS = process.env.SHOTS_DIR || '';
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const ENGINES = process.argv.slice(2).length ? process.argv.slice(2) : ['chromium', 'firefox', 'webkit'];
+
+// Standard-mapping button numbers (Xbox labels)
+const A = 0, B = 1, X = 2, Y = 3, RB = 5, VIEW = 8, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+
+// fake navigator.getGamepads before the game loads
+const STUB = () => {
+  window.__pads = [null, null, null, null];
+  window.__rumbles = [];
+  const mk = i => ({
+    index: i, id: 'Fake Xbox controller ' + i, connected: true, mapping: 'standard', timestamp: 0,
+    axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    vibrationActuator: { type: 'dual-rumble', playEffect(type, o) { window.__rumbles.push([i, type, o.strongMagnitude, o.weakMagnitude, o.duration]); return Promise.resolve('complete'); } },
+  });
+  window.__padPlug = i => { window.__pads[i] = mk(i); };
+  window.__padUnplug = i => { window.__pads[i] = null; };
+  window.__padBtn = (i, b, on) => { const p = window.__pads[i]; p.buttons[b].pressed = on; p.buttons[b].value = on ? 1 : 0; };
+  window.__padAxis = (i, a, v) => { window.__pads[i].axes[a] = v; };
+  const gg = function () { return window.__pads.slice(); };
+  try { Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value: gg }); } catch (e) {}
+  try { Object.defineProperty(navigator, 'getGamepads', { configurable: true, writable: true, value: gg }); } catch (e) {}
+};
+
+function freePort() {
+  return new Promise((res, rej) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); s.on('error', rej); });
+}
+async function waitHttp(url) {
+  for (let i = 0; i < 50; i++) { try { const r = await fetch(url); if (r.ok) return; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  throw new Error('server did not start');
+}
+
+const results = {};
+let cur = null;
+function check(name, ok, detail = '') {
+  results[cur].push({ name, ok: !!ok, detail });
+  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
+}
+
+async function run(engine, base) {
+  cur = engine; results[engine] = [];
+  console.log(`\n== ${engine}`);
+  const browser = await pw[engine].launch();
+  const errors = [];
+  const watch = page => {
+    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  };
+  const newPage = async (settings, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...opts });
+    await ctx.addInitScript(STUB);
+    await ctx.addInitScript(s => { localStorage.setItem('tb3-settings', JSON.stringify(s)); }, settings);
+    const page = await ctx.newPage(); watch(page);
+    await page.goto(base + '/index.html');
+    await page.waitForFunction(() => window.__tb && window.__tb.G);
+    await page.waitForTimeout(300);
+    return page;
+  };
+  const wait = (page, ms) => page.waitForTimeout(ms);
+  const tap = async (page, i, b, ms = 90) => { await page.evaluate(([i, b]) => window.__padBtn(i, b, true), [i, b]); await wait(page, ms); await page.evaluate(([i, b]) => window.__padBtn(i, b, false), [i, b]); await wait(page, ms); };
+  const hold = (page, i, b, on) => page.evaluate(([i, b, on]) => window.__padBtn(i, b, on), [i, b, on]);
+  const axis = (page, i, a, v) => page.evaluate(([i, a, v]) => window.__padAxis(i, a, v), [i, a, v]);
+  const plug = (page, i) => page.evaluate(i => window.__padPlug(i), i);
+  const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${engine}-${name}.png`) }); };
+  const toast = page => page.evaluate(() => { const t = document.querySelector('#padToast'); return t && !t.hidden ? t.textContent : ''; });
+  const focusId = page => page.evaluate(() => { const f = document.querySelector('.gpf'); return f ? (f.id || f.dataset.v || f.textContent.trim()) : ''; });
+  const fighters = page => page.evaluate(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).map(r => ({ team: r.team, pl: r.pl ?? 0, x: r.p.pelvis.x, y: r.p.pelvis.y, punch: r.punchCD, touch: r.touch })));
+  const startRound = (page, s) => page.evaluate(s => {
+    const T = window.__tb; Object.assign(T.settings, s);
+    document.querySelector('#menu').hidden = true; T.startGame();
+  }, s);
+  const waitPhase = (page, ph, ms = 6000) => page.waitForFunction(ph => window.__tb.G.phase === ph, ph, { timeout: ms });
+
+  try {
+    // ---------- 1. menus and starting by controller only
+    {
+      const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce', more: false, rounds: 0 });
+      await plug(page, 0);
+      await tap(page, 0, DOWN);
+      check('menu: a controller press shows the focus on Start', (await focusId(page)) === 'startBtn', await focusId(page));
+      check('joining toast for the first controller', /Controller 1 is Red/.test(await toast(page)), await toast(page));
+      check('touch pads hide once a controller is used', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'hidden'));
+      await tap(page, 0, RIGHT);
+      check('menu: right moves focus to More stuff', (await focusId(page)) === 'moreBtn', await focusId(page));
+      await tap(page, 0, A);
+      check('menu: A opens More stuff', await page.evaluate(() => !document.querySelector('#moreStuff').hidden));
+      await shot(page, 'menu-more');
+      await tap(page, 0, B);
+      check('menu: B closes More stuff', await page.evaluate(() => document.querySelector('#moreStuff').hidden));
+      // up into Who's playing, pick Solo, then back to 2 Players
+      for (let k = 0; k < 6; k++) { await tap(page, 0, UP); if (await page.evaluate(() => !!document.querySelector('#modeSeg .gpf'))) break; }
+      check('menu: up reaches Who\'s playing', await page.evaluate(() => !!document.querySelector('#modeSeg .gpf')), await focusId(page));
+      for (let k = 0; k < 4; k++) await tap(page, 0, LEFT);
+      await tap(page, 0, A);
+      check('menu: A on Solo picks Solo', await page.evaluate(() => window.__tb.settings.mode === 'solo'));
+      await tap(page, 0, RIGHT); await tap(page, 0, A);
+      check('menu: A on 2 Players picks 2 Players', await page.evaluate(() => window.__tb.settings.mode === '2p'));
+      await tap(page, 0, START);
+      check('menu: Start starts the game', await page.evaluate(() => window.__tb.G.phase !== 'menu' && document.querySelector('#menu').hidden));
+      await page.close();
+    }
+
+    // ---------- 2. a 2-controller round: both fighters move, jump and punch
+    {
+      const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce', more: true, rounds: 0 });
+      await plug(page, 0); await plug(page, 1);
+      await tap(page, 0, LEFT); await tap(page, 1, LEFT);
+      check('second controller joins as Blue', /Controller 2 is Blue/.test(await toast(page)), await toast(page));
+      const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
+      await startRound(page, { mini: mi, game: 'party', mode: '2p', more: true });
+      await waitPhase(page, 'live');
+      let f0 = await fighters(page);
+      // send them away from each other so they don't just push against one another
+      const redLeft = f0.find(f => f.team === 0).x < f0.find(f => f.team === 1).x;
+      await axis(page, 0, 0, redLeft ? -1 : 1); await hold(page, 1, redLeft ? RIGHT : LEFT, true);
+      await wait(page, 350);
+      await axis(page, 0, 0, 0); await hold(page, 1, redLeft ? RIGHT : LEFT, false);
+      let f1 = await fighters(page);
+      const dx = t => (f1.find(f => f.team === t).x - f0.find(f => f.team === t).x) * (redLeft === (t === 0) ? -1 : 1);
+      check('2 pads: Red moves with the left stick', dx(0) > 25, dx(0).toFixed(0) + ' px');
+      check('2 pads: Blue moves with the d-pad', dx(1) > 25, dx(1).toFixed(0) + ' px');
+      await wait(page, 500);
+      // wait until both stand still on the trampoline, then jump
+      await page.waitForFunction(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).every(r => r.touch && Math.abs(r.p.pelvis.y - r.p.pelvis.py) < 2), null, { timeout: 4000 }).catch(() => {});
+      f0 = await fighters(page);
+      await hold(page, 0, A, true); await hold(page, 1, A, true);
+      const minY = [1e9, 1e9];
+      for (let k = 0; k < 8; k++) { await wait(page, 50); for (const f of await fighters(page)) minY[f.team] = Math.min(minY[f.team], f.y); }
+      await hold(page, 0, A, false); await hold(page, 1, A, false);
+      const dy = t => { const a = f0.find(f => f.team === t); return a ? minY[t] - a.y : 0; };
+      check('2 pads: A makes both fighters jump', dy(0) < -30 && dy(1) < -30, `${dy(0).toFixed(0)}, ${dy(1).toFixed(0)} px`);
+      await wait(page, 600);
+      await hold(page, 0, X, true); await hold(page, 1, X, true);
+      await wait(page, 50);
+      f1 = await fighters(page);
+      await hold(page, 0, X, false); await hold(page, 1, X, false);
+      check('2 pads: X punches for both', f1.every(f => f.punch > 0), f1.map(f => f.punch.toFixed(2)).join(', '));
+      await shot(page, 'two-pad-round');
+      // Start pauses, the pause bar is steered by the pad, B resumes; View skips the level
+      await tap(page, 0, START);
+      check('Start pauses the round', await page.evaluate(() => window.__tb.G.paused));
+      check('pause: focus ring on the play button', (await focusId(page)) === 'playBtn', await focusId(page));
+      await shot(page, 'paused');
+      await tap(page, 0, RIGHT);
+      check('pause: right moves to the next-level button', (await focusId(page)) === 'nextBtn', await focusId(page));
+      await tap(page, 0, B);
+      check('pause: B resumes', await page.evaluate(() => !window.__tb.G.paused));
+      const r0 = await page.evaluate(() => window.__tb.G.round);
+      await tap(page, 1, VIEW);
+      check('View skips to the next level', await page.evaluate(r0 => window.__tb.G.round === r0 + 1, r0));
+      await page.close();
+    }
+  } catch (e) {
+    check('no crash in the checks', false, e.message.split('\n')[0]);
+  }
+  check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+}
+
+const port = await freePort();
+const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+try {
+  await waitHttp(`http://127.0.0.1:${port}/index.html`);
+  for (const e of ENGINES) await run(e, `http://127.0.0.1:${port}`);
+} finally {
+  process.kill(srv.pid);
+}
+console.log('\n== summary');
+let bad = 0;
+for (const [e, list] of Object.entries(results)) {
+  const f = list.filter(r => !r.ok);
+  bad += f.length;
+  console.log(`${e}: ${list.length - f.length}/${list.length} passed${f.length ? ' — failed: ' + f.map(r => r.name).join('; ') : ''}`);
+}
+process.exit(bad ? 1 : 0);

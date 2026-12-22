@@ -18556,7 +18556,7 @@ addEventListener('blur', () => { for (const tm of TEAMS) { tm.held.left = tm.hel
 // Seats: the first controller to press a button is Red, the second Blue (in Solo and vs Computer every controller plays Red).
 const GPB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const GP_DEAD = .35, GP_DEAD_Y = .6;
-const GP = { seats: [], prev: {}, hold: {}, known: new Set(), used: false, seen: false };
+const GP = { seats: [], prev: {}, hold: {}, rep: {}, known: new Set(), used: false, seen: false, focus: null, focusLayer: null };
 const seatTeam = s => settings.mode !== '2p' ? 0 : s % 2;
 const seatSlot = s => s >= 2 ? 1 : 0;
 function listPads() {
@@ -18617,9 +18617,123 @@ function pollPads(dt) {
       seat = padJoin(i);
       if (seat < 0) continue;
     }
-    padPlay(i, seat, s, o);
+    const moved = ['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'start', 'up', 'down', 'left', 'right'].some(k => s[k] && !o[k]);
+    if (moved) padUsed();
+    const layer = navLayer();
+    if (layer) { padRelease(i); padNav(i, layer, s, o, dt); }
+    else padPlay(i, seat, s, o);
+  }
+  // keep the ring on screen whenever a menu or box is up
+  const layer = navLayer();
+  if (GP.used && layer && !focusOk(layer)) setFocus(navDefault(layer, navItems(layer)), layer);
+  else if (!layer && GP.focus) setFocus(null, null);
+}
+// ---- menus by controller: a focus ring moves between the buttons by where they sit on screen
+// which set of buttons a controller is steering right now (null: it is playing)
+function navLayer() {
+  if (!$('#confirm').hidden) return 'confirm';
+  if (!$('#banner').hidden) return 'banner';
+  if (!$('#menu').hidden) return 'menu';
+  if (G.paused && playing()) return 'pause';
+  return null;
+}
+const NAV_ROOT = { confirm: '#confirm', banner: '#banner', menu: '#menu', pause: '#bar .sys' };
+function navItems(layer) {
+  return [...document.querySelectorAll(NAV_ROOT[layer] + ' button')].filter(b => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+}
+function navDefault(layer, list) {
+  const want = { menu: '#startBtn', confirm: '#cYes', pause: '#playBtn', banner: '#bBtns button' }[layer];
+  const el = want && document.querySelector(NAV_ROOT[layer] + ' ' + want);
+  return list.includes(el) ? el : layer === 'pause' && list.includes($('#menuBtn')) ? $('#menuBtn') : list[0];
+}
+function setFocus(el, layer) {
+  if (GP.focus && GP.focus !== el) GP.focus.classList.remove('gpf');
+  GP.focus = el; GP.focusLayer = layer;
+  if (!el) return;
+  el.classList.add('gpf');
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+}
+function focusOk(layer) {
+  const f = GP.focus;
+  return f && f.isConnected && GP.focusLayer === layer && f.getClientRects().length && !f.disabled && f.closest(NAV_ROOT[layer]);
+}
+const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
+function moveFocus(layer, d) {
+  const list = navItems(layer);
+  if (!list.length) return;
+  if (!focusOk(layer)) { setFocus(navDefault(layer, list), layer); return; }
+  const a = center(GP.focus), horiz = d === 'left' || d === 'right', sgn = d === 'left' || d === 'up' ? -1 : 1;
+  const cands = [];
+  for (const el of list) {
+    if (el === GP.focus) continue;
+    const b = center(el), main = (horiz ? b.x - a.x : b.y - a.y) * sgn, side = Math.abs(horiz ? b.y - a.y : b.x - a.x);
+    if (main > 4) cands.push({ el, main, side, b });
+  }
+  if (!cands.length) return;
+  let pool = cands;
+  if (horiz) {
+    // left and right stay on the same row when they can
+    const row = cands.filter(c => c.b.r.top < a.r.bottom - 2 && c.b.r.bottom > a.r.top + 2);
+    pool = row.length ? row : cands.filter(c => c.side < c.main);
+    if (!pool.length) return;
+    pool.sort((p, q) => (p.main + p.side * 2) - (q.main + q.side * 2));
+  } else {
+    // up and down go to the nearest row, then to the button most nearly above or below
+    const near = Math.min(...cands.map(c => c.main));
+    pool = cands.filter(c => c.main <= near + 24).sort((p, q) => p.side - q.side);
+  }
+  setFocus(pool[0].el, layer);
+  sfx.click();
+}
+function navActivate(layer) {
+  const list = navItems(layer);
+  if (!focusOk(layer)) { setFocus(navDefault(layer, list), layer); }
+  const el = GP.focus; if (!el) return;
+  const c = center(el);
+  el.click();
+  // the menu rebuilds its buttons on every click: keep the ring on whatever now sits in the same place
+  if (!el.isConnected) {
+    const now = navLayer(), l2 = now ? navItems(now) : [];
+    if (l2.length) setFocus(l2.reduce((p, q) => { const pc = center(p), qc = center(q); return Math.hypot(qc.x - c.x, qc.y - c.y) < Math.hypot(pc.x - c.x, pc.y - c.y) ? q : p; }), now);
   }
 }
+function navBack(layer) {
+  if (layer === 'confirm') answerDone(false);
+  else if (layer === 'banner') { const bs = navItems('banner'); if (bs.length) bs[bs.length - 1].click(); }
+  else if (layer === 'pause') togglePause(false);
+  else if (layer === 'menu' && settings.more) { $('#moreBtn').click(); setFocus($('#moreBtn'), 'menu'); }
+}
+function navStart(layer) {
+  if (layer === 'menu') $('#startBtn').click();
+  else if (layer === 'pause') togglePause(false);
+  else if (layer === 'banner') { const bs = navItems('banner'); if (bs.length) bs[0].click(); }
+  else if (layer === 'confirm') answerDone(false);
+}
+function padNav(i, layer, s, o, dt) {
+  const edge = k => s[k] && !o[k];
+  for (const d of ['up', 'down', 'left', 'right']) {
+    const key = i + d;
+    // a held direction repeats after a moment, so long lists are quick to cross
+    if (edge(d)) { GP.rep[key] = .42; moveFocus(layer, d); }
+    else if (s[d] && (GP.rep[key] -= dt) <= 0) { GP.rep[key] = .13; moveFocus(layer, d); }
+  }
+  if (edge('a')) navActivate(layer);
+  else if (edge('b')) navBack(layer);
+  else if (edge('start')) navStart(layer);
+}
+// the focus ring and the hidden touch pads are only for people using a controller
+function padUsed() {
+  if (GP.used) return;
+  GP.used = true; document.body.classList.add('gp');
+  if (typeof buildMenuNames === 'function') buildMenuNames();
+}
+function padUnused() {
+  if (!GP.used) return;
+  GP.used = false; document.body.classList.remove('gp');
+  buildMenuNames();
+}
+addEventListener('keydown', padUnused, true);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') padUnused(); }, true);
 // in a round: the controller drives its seat's team
 function padPlay(i, seat, s, o) {
   if (!playing() || G.paused) { padRelease(i); return; }
@@ -18628,6 +18742,9 @@ function padPlay(i, seat, s, o) {
   padHold(i, TEAMS[t], { left: s.left, right: s.right, up: s.up || s.a, down: s.down || s.b });
   // on the crane A drops the fighter (up swaps it, as on the keyboard); everywhere else A jumps
   const crane = !isMini() && G.phase === 'aim' && !TEAMS[t].dropped;
+  // Start pauses (and the pause bar opens the menu); View skips the level
+  if (edge('start')) { if ($('#confirm').hidden) togglePause(true); return; }
+  if (edge('view')) { skipLevel(); return; }
   if (edge('a')) press(t, crane ? 'punch' : 'up');
   if (edge('up')) press(t, 'up');
   if (edge('b') || edge('down')) press(t, 'down');
