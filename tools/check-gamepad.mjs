@@ -147,6 +147,17 @@ async function run(engine, base) {
       const minY = [1e9, 1e9];
       for (let k = 0; k < 8; k++) { await wait(page, 50); for (const f of await fighters(page)) minY[f.team] = Math.min(minY[f.team], f.y); }
       await hold(page, 0, A, false); await hold(page, 1, A, false);
+      // a fighter still bouncing when A went down can't jump: give that one another go once it lands
+      for (let tries = 0; tries < 2; tries++) {
+        const miss = [0, 1].filter(t => { const a = f0.find(f => f.team === t); return a && minY[t] - a.y >= -30; });
+        if (!miss.length) break;
+        await page.waitForFunction(ts => window.__tb.getRags().filter(r => ts.includes(r.team) && r.active && !r.lost).every(r => r.touch), miss, { timeout: 3000 }).catch(() => {});
+        f0 = (await fighters(page)).map(f => miss.includes(f.team) ? f : f0.find(g => g.team === f.team) || f);
+        for (const t of miss) minY[t] = 1e9;
+        for (const t of miss) await hold(page, t, A, true);
+        for (let k = 0; k < 8; k++) { await wait(page, 50); for (const f of await fighters(page)) if (miss.includes(f.team)) minY[f.team] = Math.min(minY[f.team], f.y); }
+        for (const t of miss) await hold(page, t, A, false);
+      }
       const dy = t => { const a = f0.find(f => f.team === t); return a ? minY[t] - a.y : 0; };
       check('2 pads: A makes both fighters jump', dy(0) < -30 && dy(1) < -30, `${dy(0).toFixed(0)}, ${dy(1).toFixed(0)} px`);
       await wait(page, 600);
