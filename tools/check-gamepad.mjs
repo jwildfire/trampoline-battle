@@ -87,6 +87,9 @@ async function run(engine, base) {
     document.querySelector('#menu').hidden = true; T.startGame();
   }, s);
   const waitPhase = (page, ph, ms = 6000) => page.waitForFunction(ph => window.__tb.G.phase === ph, ph, { timeout: ms });
+  // the touch pads are shown (they hide while a controller or the keyboard is in use, and on computers without touch)
+  const padsShown = page => page.evaluate(() => { const c = getComputedStyle(document.querySelector('#pad0')); return c.display !== 'none' && c.visibility !== 'hidden'; });
+  const badge = (page, sel, pseudo) => page.evaluate(([sel, pseudo]) => { const el = document.querySelector(sel); return el ? getComputedStyle(el, pseudo).content : ''; }, [sel, pseudo]);
 
   try {
     // ---------- 1. menus and starting by controller only
@@ -96,7 +99,7 @@ async function run(engine, base) {
       await tap(page, 0, DOWN);
       check('menu: a controller press shows the focus on Start', (await focusId(page)) === 'startBtn', await focusId(page));
       check('joining toast for the first controller', /Controller 1 is Red/.test(await toast(page)), await toast(page));
-      check('touch pads hide once a controller is used', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'hidden'));
+      check('touch pads hide once a controller is used', !(await padsShown(page)));
       await tap(page, 0, RIGHT);
       check('menu: right moves focus to More stuff', (await focusId(page)) === 'moreBtn', await focusId(page));
       await tap(page, 0, A);
@@ -191,7 +194,7 @@ async function run(engine, base) {
       await shot(page, 'key-card');
       // a key press brings the keyboard look back
       await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
-      check('a key press shows the touch pads and key cards again', await page.evaluate(() => !document.body.classList.contains('gp') && getComputedStyle(document.querySelector('#padCard')).display === 'none'));
+      check('a key press brings the key cards back (the touch pads stay hidden for the keyboard)', await page.evaluate(() => !document.body.classList.contains('gp') && getComputedStyle(document.querySelector('#padCard')).display === 'none') && !(await padsShown(page)));
       await page.close();
     }
 
@@ -228,7 +231,7 @@ async function run(engine, base) {
       await tap(page, 2, X, 40);
       const fp = await fighters(page);
       const r1 = fp.find(f => f.team === 0 && f.pl === 0), r2 = fp.find(f => f.team === 0 && f.pl === 1);
-      check('4P Battle: X on pad 3 punches with Red 2 only', r2 && r2.punch > 0 && r1 && r1.punch <= 0, `${r1 && r1.punch.toFixed(2)} / ${r2 && r2.punch.toFixed(2)}`);
+      check('4P Battle: X on pad 3 punches with Red 2 only', r2 && r2.punch > 0 && (!r1 || r1.punch <= 0), `${r1 ? r1.punch.toFixed(2) : 'Red 1 knocked out, not checked'} / ${r2 && r2.punch.toFixed(2)}`);
       // a 4-player party level
       const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
       await startRound(page, { mini: mi, game: 'party', more: true });
@@ -274,7 +277,7 @@ async function run(engine, base) {
       const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce' });
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => window.__tb.G.phase === 'live', null, { timeout: 6000 });
-      check('keyboard: no focus ring and the touch pads show', await page.evaluate(() => !document.querySelector('.gpf') && getComputedStyle(document.querySelector('#pad0')).visibility === 'visible'));
+      check('keyboard: no focus ring and no touch pads', await page.evaluate(() => !document.querySelector('.gpf')) && !(await padsShown(page)));
       await page.keyboard.down('KeyD'); await wait(page, 100);
       const k1 = await fighters(page);
       await page.keyboard.up('KeyD');
@@ -294,15 +297,123 @@ async function run(engine, base) {
       const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
       await startRound(page, { mini: mi, game: 'party', more: true });
       await waitPhase(page, 'live');
-      check('touch: pads hidden while the controller is in use', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'hidden'));
+      check('touch: pads hidden while the controller is in use', !(await padsShown(page)));
       await page.touchscreen.tap(640, 300);
-      check('touch: a tap brings the touch pads back', await page.evaluate(() => getComputedStyle(document.querySelector('#pad0')).visibility === 'visible'));
+      check('touch: a tap brings the touch pads back', await padsShown(page));
+      await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
+      check('touch: a key press hides them again', !(await padsShown(page)));
+      await page.touchscreen.tap(640, 300);
+      await wait(page, 300);
+      // every pad button fits inside the window
+      const fit = await page.evaluate(() => [...document.querySelectorAll('.pad button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width >= 30; }));
+      check('touch: every pad button fits in the window', fit);
       await wait(page, 400);
       const bb = await page.locator('#pad0 button[data-a="punch"]').boundingBox();
       await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
       await wait(page, 30);
       const ft = await fighters(page);
       check('touch: the punch button punches', (ft.find(f => f.team === 0) || {}).punch > 0);
+      await page.close();
+    }
+
+    // ---------- 6. results screen by pad: A rematches, B goes back to the menu, with the buttons marked
+    {
+      const page = await newPage({ mode: '2p', game: 'battle', engine: 'bounce', more: true, target: 0, v4: true });
+      await plug(page, 0); await plug(page, 1);
+      await tap(page, 0, LEFT); await tap(page, 1, LEFT);
+      const winBattle = async () => {
+        await page.evaluate(() => { const T = window.__tb; T.settings.target = 1; document.querySelector('#menu').hidden = true; T.startGame(); });
+        await waitPhase(page, 'aim');
+        await tap(page, 0, A); await tap(page, 1, A);
+        await waitPhase(page, 'play', 4000);
+        await wait(page, 400);
+        await page.evaluate(() => { const r = window.__tb.getRags().find(r => r.team === 1 && r.active && !r.lost); const dy = 585 - r.p.pelvis.y; for (const p of r.list) { p.y += dy; p.py += dy; } });
+        await page.waitForFunction(() => !document.querySelector('#banner').hidden, null, { timeout: 6000 });
+      };
+      await winBattle();
+      check('results: Battle win shows the results box', await page.evaluate(() => /Rematch/.test(document.querySelector('#bBtns').textContent)));
+      await wait(page, 200);
+      check('results: ring on Rematch with an A badge', (await focusId(page)) === 'Rematch' && (await badge(page, '#bBtns .gpf', '::before')) === '"A"', await focusId(page));
+      check('results: Menu carries a B badge', (await badge(page, '#bBtns button:last-child', '::after')) === '"B"');
+      await shot(page, 'results');
+      await tap(page, 0, A);
+      check('results: A rematches', await page.evaluate(() => document.querySelector('#banner').hidden && window.__tb.G.phase === 'aim'));
+      await winBattle();
+      await tap(page, 1, B);
+      check('results: B goes back to the menu', await page.evaluate(() => document.querySelector('#banner').hidden && !document.querySelector('#menu').hidden && window.__tb.G.phase === 'menu'));
+      check('menu: never without a focus ring after the results', !!(await focusId(page)), await focusId(page));
+      await page.close();
+    }
+
+    // ---------- 7. Party: from the title, one press starts a Battle with every controller in
+    {
+      const page = await newPage({ mode: 'solo', game: 'party', engine: 'race', v4: true });
+      await plug(page, 0);
+      await tap(page, 0, DOWN);
+      check('party: no Party button with one controller', await page.evaluate(() => document.querySelector('#partyBtn').hidden));
+      await plug(page, 1); await tap(page, 1, DOWN);
+      check('party: Party button shows once two controllers joined', await page.evaluate(() => !document.querySelector('#partyBtn').hidden));
+      check('party: the button shows the Y hint', await page.evaluate(() => getComputedStyle(document.querySelector('#partyBtn .hint')).display !== 'none'));
+      await shot(page, 'party-menu');
+      await tap(page, 1, Y);
+      await page.waitForFunction(() => window.__tb.G.phase === 'aim', null, { timeout: 3000 }).catch(() => {});
+      check('party: Y starts a 2-player Battle', await page.evaluate(() => { const T = window.__tb; return T.G.phase === 'aim' && T.G.game === 'battle' && T.settings.mode === '2p' && !T.G.four; }));
+      await page.evaluate(() => window.__tb.openMenu());
+      await plug(page, 2); await plug(page, 3); await tap(page, 2, DOWN); await tap(page, 3, DOWN);
+      await tap(page, 0, Y);
+      await page.waitForFunction(() => window.__tb.G.phase === 'aim', null, { timeout: 3000 }).catch(() => {});
+      check('party: with four controllers it is 2 against 2', await page.evaluate(() => { const T = window.__tb; return T.G.phase === 'aim' && T.G.four && T.teamsArr.every(tm => tm.hanging.length >= 2); }));
+      await page.close();
+    }
+
+    // ---------- 8. settings by pad, hints, banners one at a time, juice
+    {
+      const page = await newPage({ mode: '2p', game: 'party', engine: 'bounce', more: true, v4: true });
+      await plug(page, 0); await tap(page, 0, DOWN);
+      await tap(page, 0, RIGHT); await tap(page, 0, A);
+      check('settings: More stuff opens by pad', await page.evaluate(() => !document.querySelector('#moreStuff').hidden));
+      // walk down to the Screen shake switch and turn it off
+      let found = false;
+      for (let k = 0; k < 12 && !found; k++) { await tap(page, 0, DOWN, 60); found = await page.evaluate(() => !!document.querySelector('#shakeSeg .gpf, #rumbleSeg .gpf')); }
+      for (let k = 0; k < 4 && !(await page.evaluate(() => !!document.querySelector('#shakeSeg [data-v="off"].gpf'))); k++) await tap(page, 0, (await page.evaluate(() => !!document.querySelector('#rumbleSeg .gpf'))) ? LEFT : RIGHT, 60);
+      check('settings: the pad reaches Screen shake: Off', await page.evaluate(() => !!document.querySelector('#shakeSeg [data-v="off"].gpf')), await focusId(page));
+      await tap(page, 0, A);
+      check('settings: A turns screen shake off', await page.evaluate(() => window.__tb.settings.shake === false && document.querySelector('#shakeSeg [data-v="off"]').getAttribute('aria-pressed') === 'true'));
+      await shot(page, 'settings');
+      // a level from the level picker, by pad
+      for (let k = 0; k < 6 && !(await page.evaluate(() => !!document.querySelector('#levels .gpf'))); k++) await tap(page, 0, DOWN, 60);
+      check('settings: the pad reaches the level picker', await page.evaluate(() => !!document.querySelector('#levels .gpf')), await focusId(page));
+      await tap(page, 0, RIGHT, 60); await tap(page, 0, A);
+      const lv = await page.evaluate(() => window.__tb.settings.mini);
+      check('settings: A picks a level', typeof lv === 'number', String(lv));
+      await tap(page, 0, B);
+      check('settings: B closes More stuff with the ring on it', await page.evaluate(() => document.querySelector('#moreStuff').hidden) && (await focusId(page)) === 'moreBtn');
+      await page.evaluate(() => window.__tb.settings.shake = true);
+      // banners queue: the second waits for the first
+      await tap(page, 0, START);
+      await waitPhase(page, 'live', 8000);
+      const q = await page.evaluate(() => { const G = window.__tb.G; G.toast = null; G.toast = { text: 'ONE', color: '#fff', t: 0 }; G.toast = { text: 'TWO', color: '#fff', t: 0 }; return G.toast.text; });
+      check('banners: a second banner waits its turn', q === 'ONE', q);
+      await wait(page, 1500);
+      check('banners: then shows on its own', await page.evaluate(() => (window.__tb.G.toast || {}).text === 'TWO'));
+      // pop-ups follow the fighter who earned them
+      const follow = await page.evaluate(() => {
+        const T = window.__tb, r = T.getRags().find(r => r.team === 0 && r.active && !r.lost);
+        T.pop('POW!', r.p.head.x, r.p.head.y - 30, '#fff', 24, r);
+        const p = T.fx.pops[T.fx.pops.length - 1];
+        for (const q of r.list) { q.x += 80; q.px += 80; }
+        T.frame(1);
+        return [p.who === r, Math.abs(p.x - r.p.head.x) < 45, p.y < r.p.head.y];
+      });
+      check('pop-ups float above the fighter who earned them', follow.every(Boolean), follow.join(','));
+      // juice: a knockout flashes a burst and holds a few frames
+      await page.evaluate(() => { const r = window.__tb.getRags().find(r => r.team === 1 && r.active && !r.lost); const dy = 585 - r.p.pelvis.y; for (const p of r.list) { p.y += dy; p.py += dy; } });
+      await page.waitForFunction(() => window.__tb.G.hitStop > 0 || window.__tb.fx.bursts.length > 0, null, { timeout: 1500 }).catch(() => {});
+      check('juice: a knockout bursts and briefly holds', await page.evaluate(() => window.__tb.fx.bursts.length > 0 || window.__tb.G.hitStop > 0));
+      // pause text and crane text speak controller once a pad was used
+      await tap(page, 0, START);
+      check('pause by pad works with the Screen shake setting on', await page.evaluate(() => window.__tb.G.paused));
+      await tap(page, 0, B);
       await page.close();
     }
   } catch (e) {

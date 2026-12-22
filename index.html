@@ -314,6 +314,16 @@ body.gp .keys .keycard:not(.g) { display: none; }
 }
 @media (max-height: 520px) and (max-width: 1120px) { .sys .tool { width: 34px; height: 34px; } .sys .done { height: 34px; } #bar { row-gap: 4px; } }
 body.gp .pad, body.kb .pad, body.notouch .pad { display: none; }
+/* controller button hints: A on whatever the ring is on, B on the way back, Y for the party start */
+.hint { display: none; }
+body.gp .hint { display: inline-grid; margin-left: 6px; }
+#bBtns button, #cNo, #cYes { position: relative; }
+body.gp :is(#bBtns, #confirm, #menu .go-row) .gpf::before, body.gp #bBtns button:last-child::after, body.gp #cNo::after {
+  position: absolute; top: -11px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center;
+  font: 900 13px var(--ui); color: #fff; pointer-events: none; z-index: 3; }
+body.gp :is(#bBtns, #confirm, #menu .go-row) .gpf::before { content: 'A'; left: -11px; background: #3c9d3c; }
+body.gp #bBtns button:last-child::after, body.gp #cNo::after { content: 'B'; right: -11px; background: #d8322a; }
+.big.party { background: #ff4fd8; }
 body.gp #bar, body.kb #bar, body.notouch #bar { justify-content: center; }
 </style>
 
@@ -356,6 +366,7 @@ body.gp #bar, body.kb #bar, body.notouch #bar { justify-content: center; }
         <div class="go-row">
           <button class="big" id="startBtn">Just Bounce</button>
           <button class="moreBtn" id="moreBtn" aria-expanded="false" aria-controls="moreStuff">More stuff <span aria-hidden="true">▾</span></button>
+          <button class="big party" id="partyBtn" hidden>Party Battle: everyone in <span class="gb y hint">Y</span></button>
           <p class="note" id="goNote">A random level, skin and items every round.</p>
         </div>
         <div id="moreStuff" hidden>
@@ -17873,7 +17884,7 @@ function drawAim() {
     ctx.beginPath(); ctx.ellipse(tm.aimX, by, 24, 7, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     const kind = BODIES[tm.bodySel].label + (tm.bodySel !== 'normal' ? ' ×' + tm.bodies[tm.bodySel] : '');
-    const keys = t && settings.mode !== 'cpu' ? '↑ swap · ↓ drop' : 'W swap · S drop';
+    const keys = GP.used ? 'Up swap · A drop' : t && settings.mode !== 'cpu' ? '↑ swap · ↓ drop' : 'W swap · S drop';
     const txt = isCpu(t) ? `${nameOf(t)} is aiming…` : `${kind} · ${keys}`;
     ctx.font = '800 14px Nunito, ui-rounded, sans-serif';
     const tw = ctx.measureText(txt).width + 18;
@@ -18446,7 +18457,8 @@ function drawPaused() {
   ctx.lineWidth = 10; ctx.strokeStyle = '#16132c'; ctx.strokeText('PAUSED', 0, 0);
   ctx.fillStyle = '#ffc928'; ctx.fillText('PAUSED', 0, 0);
   ctx.font = '900 18px Nunito, ui-rounded, sans-serif';
-  ctx.lineWidth = 6; ctx.strokeText('press ▶ or P to keep bouncing', 0, 52); ctx.fillStyle = '#ffffff'; ctx.fillText('press ▶ or P to keep bouncing', 0, 52);
+  const how = GP.used ? 'press Start or B to keep bouncing' : 'press ▶ or P to keep bouncing';
+  ctx.lineWidth = 6; ctx.strokeText(how, 0, 52); ctx.fillStyle = '#ffffff'; ctx.fillText(how, 0, 52);
   ctx.restore();
 }
 function drawToast() {
@@ -18730,6 +18742,7 @@ function bindMenu() {
     ac(); sfx.click(); settings.game = b.dataset.v; saveSettings(); buildMenu(); previewLevel();
   });
   $('#startBtn').addEventListener('click', () => { ac(); sfx.click(); $('#menu').hidden = true; startGame(); });
+  $('#partyBtn').addEventListener('click', partyStart);
   $('#skinSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLook('skin', b.dataset.v); });
   $('#itemSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLook('items', b.dataset.v); });
   $('#skinBtn').addEventListener('click', () => setLook('skin', SKIN_ORDER[(SKIN_ORDER.indexOf(skin()) + 1) % SKIN_ORDER.length]));
@@ -18774,6 +18787,7 @@ function buildMenuNames() {
   $('#keyCard2').hidden = one;
   // with a controller in use the key card shows the controller's buttons instead
   const who = GP.seats.map((pi, k) => pi == null ? null : `Controller ${k + 1}: ${k >= 2 && !isFour() && !one ? nameOf(seatTeam(k)) + ' (helping)' : seatName(k)}`).filter(Boolean);
+  $('#partyBtn').hidden = GP.seats.filter(x => x != null).length < 2;
   $('#padCard').innerHTML = '<b>Controller</b><br><span class="gb w">Stick</span> or <span class="gb w">D-pad</span> move · <span class="gb a">A</span> jump · <span class="gb x">X</span> punch · <span class="gb b">B</span> slam · <span class="gb y">Y</span> or <span class="gb w">RB</span> use item'
     + '<br>On the crane: the stick slides the hook, up swaps fighter, <span class="gb a">A</span> drops'
     + '<br><span class="gb w">Start</span> pause · <span class="gb w">View</span> skip level · in menus <span class="gb a">A</span> picks, <span class="gb b">B</span> goes back'
@@ -18824,7 +18838,7 @@ addEventListener('keydown', e => {
   ac();
   if (!$('#confirm').hidden) { if (e.code === 'Enter' || e.code === 'KeyY') answerDone(true); else if (e.code === 'Escape' || e.code === 'KeyN') answerDone(false); return; }
   if (G.phase === 'menu') { if (e.code === 'Enter') $('#startBtn').click(); return; }
-  if (G.phase === 'over') { if ((e.code === 'Space' || e.code === 'Enter') && !$('#banner').hidden) $('#bBtns button').click(); return; }
+  if (G.phase === 'over') { if ((e.code === 'Space' || e.code === 'Enter') && !$('#banner').hidden) $('#bBtns button').click(); else if (e.code === 'Escape' && !$('#banner').hidden) [...$('#bBtns').children].pop().click(); return; }
   if (e.code === 'Escape') { openMenu(); return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (e.code === 'KeyP') { togglePause(); return; }
@@ -19042,6 +19056,16 @@ function navStart(layer) {
   else if (layer === 'banner') { const bs = navItems('banner'); if (bs.length) bs[0].click(); }
   else if (layer === 'confirm') answerDone(false);
 }
+// Party: every controller that has joined goes straight into a Battle (2 against 2 once there are four)
+function partyStart() {
+  const n = GP.seats.filter(x => x != null).length;
+  if (n < 2) return;
+  ac(); sfx.click();
+  Object.assign(settings, { mode: '2p', four: n >= 4, game: 'battle', engine: 'bounce' });
+  saveSettings();
+  $('#menu').hidden = true;
+  startGame();
+}
 function padNav(i, layer, s, o, dt) {
   const edge = k => s[k] && !o[k];
   for (const d of ['up', 'down', 'left', 'right']) {
@@ -19051,6 +19075,7 @@ function padNav(i, layer, s, o, dt) {
     else if (s[d] && (GP.rep[key] -= dt) <= 0) { GP.rep[key] = .13; moveFocus(layer, d); }
   }
   if (edge('a')) navActivate(layer);
+  else if (edge('y') && layer === 'menu' && !$('#partyBtn').hidden) partyStart();
   else if (edge('b')) navBack(layer);
   else if (edge('start')) navStart(layer);
 }
@@ -19177,7 +19202,7 @@ function start(data) {
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
   // a small handle for testing in the browser console
-  window.__tb = { GP, G, settings, MINIS, startGame, openMenu, pop, fx, press, say, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
+  window.__tb = { GP, G, settings, MINIS, startGame, openMenu, pop, fx, press, say, nav: { moveFocus, navItems, setFocus, navLayer }, frame: n => { for (let i = 0; i < n; i++) { frame(DT); updateFx(DT); } draw(); updateControls(); }, press, teamsArr: TEAMS, endlessPick, chaosPick, getRags: () => rags, getBeds: () => beds, getCars: () => cars, state: () => ({ rags: rags.length, items: items.length, beds: beds.length, phase: G.phase, live: G.liveT, score: G.score, rscore: G.rscore }) };
 }
 
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
