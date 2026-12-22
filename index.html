@@ -18382,16 +18382,22 @@ function drawFx() {
     const r = b.r, hx = r.p.head.x;
     let hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18;
     if (tagShown(r) && r.tagY != null) hy = Math.min(hy, r.tagY - (r.tagH || 24) / 2 - 24);
-    const w = ctx.measureText(b.text).width + 16, x = clamp(hx, w / 2 + 6, W - w / 2 - 6), lo = G.eng ? 26 : Math.max(26, top + 16);
-    let y = clamp(hy, lo, H - 30);
-    for (let n = 0; n < 4; n++) {
-      const hit = placed.find(q => x + w / 2 + 2 > q.x0 && x - w / 2 - 2 < q.x1 && y + 22 > q.y0 && y - 13 < q.y1);
-      if (!hit || hit.y0 - 23 < lo) break;
-      y = hit.y0 - 23;
+    // the bubble is sized from the text exactly as it will be drawn (same font, same pixel unit on the 8-Bit skin)
+    const m = ctx.measureText(b.text), th = Math.max(13, (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0));
+    const pad = Math.max(8, th * .6), w = m.width + 2 * pad, bh = Math.round(th + 9);
+    const x = clamp(hx, w / 2 + 6, W - w / 2 - 6), lo = G.eng ? -1e9 : Math.max(bh / 2 + 4, top + bh / 2 + 4);
+    const box = y => ({ x0: x - w / 2 - 4, x1: x + w / 2 + 4, y0: y - bh / 2 - 4, y1: y + bh / 2 + 13 });
+    let y = Math.max(hy, lo), ok = false;
+    for (let n = 0; n < 5; n++) {
+      const bx = box(y), hit = placed.find(q => bx.x1 > q.x0 && bx.x0 < q.x1 && bx.y1 > q.y0 && bx.y0 < q.y1);
+      if (!hit) { ok = true; break; }
+      y = hit.y0 - (bh / 2 + 13) - 1;
     }
-    placed.push({ x0: x - w / 2 - 2, x1: x + w / 2 + 2, y0: y - 13, y1: y + 22 });
-    return { b, hx, w, x, y };
-  });
+    // no room near the head: this line goes unsaid rather than covering another
+    if (!ok || y < lo || hy - y > 120) return null;
+    placed.push(box(y));
+    return { b, hx, w, bh, x, y };
+  }).filter(Boolean);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // the players' own words get first pick of the space; the crowd's words go where there is room left
   const order = fx.pops.filter(p => !(p.who && p.who.npc)).concat(fx.pops.filter(p => p.who && p.who.npc));
@@ -18424,11 +18430,12 @@ function drawFx() {
   // speech bubbles
   ctx.font = '800 13px Nunito, ui-rounded, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const { b, hx, w, x, y } of bubbles) {
+  for (const { b, hx, w, bh, x, y } of bubbles) {
+    const hb = bh / 2, tx = clamp(hx, x - w / 2 + 10, x + w / 2 - 10);
     ctx.globalAlpha = Math.min(1, (b.dur - b.t) * 4, b.t * 8);
-    ctx.fillStyle = INK; roundRect(x - w / 2 - 2, y - 13, w + 4, 26, 11); ctx.fill();
-    tri(clamp(hx, x - w / 2 + 8, x + w / 2 - 8) - 7, y + 10, clamp(hx, x - w / 2 + 8, x + w / 2 - 8) + 5, y + 10, clamp(hx, x - w / 2 + 6, x + w / 2 - 6), y + 22);
-    ctx.fillStyle = '#ffffff'; roundRect(x - w / 2, y - 11, w, 22, 9); ctx.fill();
+    ctx.fillStyle = INK; roundRect(x - w / 2 - 2, y - hb - 2, w + 4, bh + 4, 11); ctx.fill();
+    tri(tx - 7, y + hb - 1, tx + 5, y + hb - 1, tx - 1, y + hb + 11);
+    ctx.fillStyle = '#ffffff'; roundRect(x - w / 2, y - hb, w, bh, 9); ctx.fill();
     ctx.fillStyle = INK; ctx.fillText(b.text, x, y + 1);
   }
   ctx.globalAlpha = 1;
