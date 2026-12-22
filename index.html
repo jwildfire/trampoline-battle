@@ -300,6 +300,21 @@ body.gp .keys .keycard:not(.g) { display: none; }
 .gb.a { background: #3c9d3c; } .gb.b { background: #d8322a; } .gb.x { background: #2a6fd8; } .gb.y { background: #d9a400; }
 .gb.w { width: auto; border-radius: 8px; padding: 0 5px; background: var(--card-2); color: var(--ink); }
 #fourNote { margin: 6px 0 0; flex: none; }
+/* touch pads: sized from the window so both always fit beside each other; they hide (and the game grows) while a
+   controller or the keyboard is in use, or on a computer with no touch screen, and come back with a touch */
+.pad { --pb: clamp(32px, min(calc((100vw - 160px) / 12.5), 12vh), 54px); }
+@media (max-width: 700px) { .pad { gap: 4px; padding: 4px; } }
+.pad button { min-width: var(--pb); height: var(--pb); font-size: clamp(10px, calc(var(--pb) * .29), 16px); padding: 0 5px; }
+.pad .go, .pad .hit { min-width: calc(var(--pb) * 1.5); }
+.pad .itm { min-width: var(--pb); }
+.pad .itm img { width: calc(var(--pb) * .56); height: calc(var(--pb) * .56); }
+@media (max-width: 1120px) {
+  #bar { flex-wrap: wrap; justify-content: space-between; row-gap: 6px; }
+  .sys { order: -1; width: 100%; justify-content: center; }
+}
+@media (max-height: 520px) and (max-width: 1120px) { .sys .tool { width: 34px; height: 34px; } .sys .done { height: 34px; } #bar { row-gap: 4px; } }
+body.gp .pad, body.kb .pad, body.notouch .pad { display: none; }
+body.gp #bar, body.kb #bar, body.notouch #bar { justify-content: center; }
 </style>
 
 <div id="app">
@@ -17294,6 +17309,46 @@ function skinWord(t) {
 // ================= rendering =================
 const cv = $('#cv'), mainCtx = cv.getContext('2d');
 let ctx = mainCtx;
+
+// ---- 8-Bit Arcade lettering: every word on the canvas comes from a 5x7 pixel font, drawn as whole screen pixels on the
+// pixel grid (no smoothing, whole-number sizes), so arcade text stays sharp at any window size. Words with a character
+// the font lacks (emoji, say) fall back to the normal font.
+const PXF = (() => { const raw = {"A":"0e11111f111111","B":"1e11111e11111e","C":"0e11101010110e","D":"1e11111111111e","E":"1f10101e10101f","F":"1f10101e101010","G":"0e11101711110f","H":"1111111f111111","I":"0e04040404040e","J":"0702020202120c","K":"11121418141211","L":"1010101010101f","M":"111b1515111111","N":"11111915131111","O":"0e11111111110e","P":"1e11111e101010","Q":"0e11111115120d","R":"1e11111e141211","S":"0f10100e01011e","T":"1f040404040404","U":"1111111111110e","V":"11111111110a04","W":"1111111515150a","X":"11110a040a1111","Y":"1111110a040404","Z":"1f01020408101f","0":"0e11131519110e","1":"040c040404040e","2":"0e11010204081f","3":"1f02040201110e","4":"02060a121f0202","5":"1f101e0101110e","6":"0608101e11110e","7":"1f010204080808","8":"0e11110e11110e","9":"0e11110f01020c","!":"04040404040004","?":"0e110102040004",".":"00000000000c0c",",":"000000000c0408","'":"04040800000000","-":"0000001f000000","+":"0004041f040400",":":"000c0c000c0c00","/":"01020204080810","(":"02040808080402",")":"08040202020408","#":"0a0a1f0a1f0a0a","%":"18190204081303","&":"0c12140815120d","=":"00001f001f0000","\"":"0a0a0000000000","*":"00150e1f0e1500","<":"02040810080402",">":"08040201020408","_":"0000000000001f",";":"000c0c000c0408","\u00d7":"00110a040a1100","\u00b7":"0000000c0c0000","\u2026":"00000000000015","\u2013":"0000001f000000","\u2014":"0000001f000000","\u2665":"000a1f1f0e0400","\u2192":"0004021f020400","\u2190":"0004081f080400","\u2191":"040e1504040400","\u2193":"00040404150e04","\u2019":"04040800000000","\u2018":"04040200000000","\u201c":"0a0a0000000000","\u201d":"0a0a0000000000","\u2605":"04041f0e0a1100","$":"040f140e051e04","@":"0e11171517100e"}, out = {}; for (const k in raw) out[k] = raw[k].match(/../g).map(h => parseInt(h, 16)); return out; })();
+const pxNorm = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const pxOk = s => { for (const ch of s) if (ch !== ' ' && !PXF[ch]) return false; return true; };
+const pxFontPx = c => { const m = /(\d+(?:\.\d+)?)px/.exec(c.font); return m ? +m[1] : 10; };
+function pxUnit(c) { const M = c.getTransform(), k = Math.hypot(M.a, M.b) || 1; return { u: Math.max(1, Math.round(pxFontPx(c) * k / 5.5)), k, M }; }
+function pxDraw(c, s, x, y, stroke) {
+  const { u, k, M } = pxUnit(c), w = s.length * 6 * u - u, h = 7 * u;
+  let dx = M.a * x + M.c * y + M.e, dy = M.b * x + M.d * y + M.f;
+  const al = c.textAlign, bl = c.textBaseline;
+  if (al === 'center') dx -= w / 2; else if (al === 'right' || al === 'end') dx -= w;
+  if (bl === 'middle') dy -= h / 2; else if (bl !== 'top' && bl !== 'hanging') dy -= h;
+  dx = Math.round(dx); dy = Math.round(dy);
+  const r = stroke ? Math.max(1, Math.round(c.lineWidth * k / 2)) : 0;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (stroke) c.fillStyle = c.strokeStyle;
+  c.beginPath();
+  for (let i = 0; i < s.length; i++) {
+    const g = PXF[s[i]]; if (!g) continue;
+    for (let row = 0; row < 7; row++) for (let col = 0; col < 5; col++) if (g[row] & (16 >> col)) c.rect(dx + (i * 6 + col) * u - r, dy + row * u - r, u + 2 * r, u + 2 * r);
+  }
+  c.fill(); c.restore();
+}
+{
+  const P = CanvasRenderingContext2D.prototype;
+  const wrap = (name, stroke) => function (t, x, y, mw) {
+    const s = skin() === 'arcade' ? pxNorm(t) : null;
+    return s != null && pxOk(s) ? pxDraw(this, s, x, y, stroke) : P[name].call(this, t, x, y, mw);
+  };
+  mainCtx.fillText = wrap('fillText', false); mainCtx.strokeText = wrap('strokeText', true);
+  mainCtx.measureText = function (t) {
+    const s = skin() === 'arcade' ? pxNorm(t) : null;
+    if (s == null || !pxOk(s)) return P.measureText.call(this, t);
+    const { u, k } = pxUnit(this), w = Math.max(0, s.length * 6 * u - u) / k, hh = 3.5 * u / k;
+    return { width: w, actualBoundingBoxLeft: 0, actualBoundingBoxRight: w, actualBoundingBoxAscent: hh, actualBoundingBoxDescent: hh, fontBoundingBoxAscent: hh, fontBoundingBoxDescent: hh };
+  };
+}
 // scale: logical game units to CSS px; offX/offY: where the 960x600 play area sits in the window; pr: canvas pixels per CSS px
 let scale = 1, dpr = 1, offX = 0, offY = 0, pr = 1;
 // crayon draws into an offscreen canvas first, then copies it across with a hand-drawn wobble
@@ -19002,7 +19057,7 @@ function padNav(i, layer, s, o, dt) {
 // the focus ring and the hidden touch pads are only for people using a controller
 function padUsed() {
   if (GP.used) return;
-  GP.used = true; document.body.classList.add('gp');
+  GP.used = true; document.body.classList.add('gp'); document.body.classList.remove('kb');
   if (typeof buildMenuNames === 'function') buildMenuNames();
 }
 function padUnused() {
@@ -19012,6 +19067,10 @@ function padUnused() {
 }
 addEventListener('keydown', padUnused, true);
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') padUnused(); }, true);
+// the touch pads: hidden on a computer without a touch screen, and whenever the keyboard or a controller is in use
+if (!(matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0)) document.body.classList.add('notouch');
+addEventListener('keydown', () => document.body.classList.add('kb'), true);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') document.body.classList.remove('kb', 'notouch'); }, true);
 // in a round: the controller drives its seat's team
 function padPlay(i, seat, s, o) {
   if (!playing() || G.paused) { padRelease(i); return; }
