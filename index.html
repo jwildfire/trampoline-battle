@@ -18405,24 +18405,31 @@ function drawFx() {
     const k = p.t / 1.2, s = p.size * (p.t < .12 ? .5 + p.t / .12 * .6 : 1.1 - k * .15);
     const fs = labelPx(s * FDK);
     ctx.font = `${fs}px ${FD}`;
-    const w = ctx.measureText(p.text).width + 10, h = fs + 8;
+    // measured as drawn: on the 8-Bit skin the pixel letters are taller than the font size, plus their outline
+    const pm = ctx.measureText(p.text), lw = Math.max(4, s / 5);
+    const w = pm.width + lw + 8, h = Math.max(fs, (pm.actualBoundingBoxAscent || 0) + (pm.actualBoundingBoxDescent || 0)) + lw + 4;
     const x = G.eng ? p.x : clamp(p.x, w / 2 + 4, W - w / 2 - 4);
     let y = Math.max(p.y, top + h / 2), ok = false;
     for (let n = 0; n < 8; n++) {
-      const hit = placed.find(b => x + w / 2 > b.x0 && x - w / 2 < b.x1 && y + h / 2 > b.y0 && y - h / 2 < b.y1);
+      // banners keep a wider margin than other labels
+      const hit = placed.find(b => { const m = b.ban ? 8 : 2; return x + w / 2 > b.x0 - m && x - w / 2 < b.x1 + m && y + h / 2 > b.y0 - m && y - h / 2 < b.y1 + m; });
       if (!hit) { ok = true; break; }
-      y = hit.ban && y > (hit.y0 + hit.y1) / 2 ? hit.y1 + h / 2 + 2 : hit.y0 - h / 2 - 2;
+      const m = hit.ban ? 8 : 2;
+      y = hit.ban && y > (hit.y0 + hit.y1) / 2 ? hit.y1 + h / 2 + m + 1 : hit.y0 - h / 2 - m - 1;
     }
-    // no free spot nearby: this word bows out (quickly fading) rather than landing on top of another
+    // no free spot nearby: this word is skipped this frame rather than landing on top of another
     if (y - h / 2 < top || Math.abs(y - p.y) > 150) ok = false;
-    p.va = (p.va || 0) + ((ok ? 1 : 0) - (p.va || 0)) * .4;
-    if (!ok) { if (p.va < .08) continue; y = p.y + (p.dy || 0); }
-    p.dy = p.dy == null ? y - p.y : p.dy + (y - p.y - p.dy) * .3;
-    const py = p.y + p.dy;
-    if (ok) placed.push({ x0: x - w / 2, x1: x + w / 2, y0: py - h / 2, y1: py + h / 2 });
+    if (!ok) { p.va = 0; continue; }
+    p.va = Math.min(1, (p.va || 0) + .34);
+    // ease toward the free spot, but never draw anywhere other than the spot that was checked
+    p.dy = p.dy == null || Math.abs(y - p.y - p.dy) > 40 ? y - p.y : p.dy + (y - p.y - p.dy) * .3;
+    let py = p.y + p.dy;
+    const clear = q => placed.every(b => { const m = b.ban ? 8 : 2; return !(x + w / 2 > b.x0 - m && x - w / 2 < b.x1 + m && q + h / 2 > b.y0 - m && q - h / 2 < b.y1 + m); });
+    if (!clear(py)) { py = y; p.dy = y - p.y; }
+    placed.push({ x0: x - w / 2, x1: x + w / 2, y0: py - h / 2, y1: py + h / 2 });
     ctx.globalAlpha = (k > .7 ? (1 - k) / .3 : 1) * p.va;
     ctx.save(); ctx.translate(x, py); if (!arcade) ctx.rotate(p.rot || 0);
-    outlinedText(p.text, 0, 0, fs, FD, p.color, INK, Math.max(4, s / 5));
+    outlinedText(p.text, 0, 0, fs, FD, p.color, INK, lw);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
