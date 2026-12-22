@@ -12,7 +12,7 @@ A ragdoll brawl on trampolines, designed with my kids. Touch the ground and you'
 - **Pile-Up:** start with nothing. Every round adds one chaos card and they all stay, so the last rounds are absurd.
 - **Endless:** random party level after random party level. Solo gets 3 lives; how many can you clear?
 
-Who's playing: **Solo**, **2 Players** (one keyboard or two sets of on-screen buttons) or **vs Computer**.
+Who's playing: **Solo**, **2 Players** (one keyboard, two sets of on-screen buttons or two controllers), **vs Computer** or **4 Players** (two a side, one controller each; car and tower levels stay one a side and teammates share).
 
 ## Party levels
 
@@ -48,6 +48,8 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 - **Red:** A / D move, W jump, S slam, F punch, E use item
 - **Blue:** ← / → move, ↑ jump, ↓ slam, Enter punch, Shift use item
 - Solo or vs Computer: either set of keys controls Red.
+- **Controllers** (Xbox layout): stick or d-pad move, A jump, X punch, B slam, Y or RB use item. On the crane the stick slides the hook, up swaps the fighter, A drops. Start pauses, View skips the level. In menus the d-pad moves a highlight, A picks, B goes back. The first controller to press a button is Red, the second Blue, then Red 2 and Blue 2. Rumble can be switched off in More stuff.
+- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file).
 
 ## Looks
 
