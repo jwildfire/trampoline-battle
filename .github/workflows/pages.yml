@@ -34,7 +34,7 @@ jobs:
       - name: Put main at the root and dev at /dev
         run: |
           mkdir -p _site/dev
-          cp main/index.html _site/
+          cp main/index.html main/share.png _site/
           [ -d main/design ] && cp -r main/design _site/
           cp dev/index.html _site/dev/
           [ -d dev/design ] && cp -r dev/design _site/dev/

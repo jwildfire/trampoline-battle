@@ -72,4 +72,4 @@ Every fighter gets a random hat, face gear and back piece (capes, wings, jetpack
 
 ## How it was made
 
-Built with Claude (Opus 5.5) over a few evening sessions starting 2026-10-21. The kids dictated prompts and I steered. Published as a Claude artifact.
+Built with Claude (Opus 5.5) over a few evening sessions starting 2026-10-21. Designed with the kids.
