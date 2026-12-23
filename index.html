@@ -1,5 +1,17 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Trampoline Battle</title>
+<meta name="description" content="Drop fighters onto a trampoline and bounce the other team off. Cow drops and chicken attacks included.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GameOn">
+<meta property="og:title" content="Trampoline Battle">
+<meta property="og:description" content="Drop fighters onto a trampoline and bounce the other team off. Cow drops and chicken attacks included.">
+<meta property="og:url" content="https://jwildfire.github.io/trampoline-battle/">
+<meta property="og:image" content="https://jwildfire.github.io/trampoline-battle/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Trampoline Battle: two ragdoll teams bouncing each other off a trampoline.">
+<meta name="twitter:card" content="summary_large_image">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M14 38L8 58M50 38L56 58M25 42L23 58M39 42L41 58' stroke='%23222' stroke-width='4' stroke-linecap='round'/><ellipse cx='32' cy='36' rx='29' ry='10' fill='%231e88e5' stroke='%23222' stroke-width='3'/><ellipse cx='32' cy='35' rx='21' ry='6' fill='%23e53935'/><circle cx='32' cy='13' r='7' fill='%23ffca28' stroke='%23222' stroke-width='3'/></svg>">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -90,6 +102,19 @@ body[data-skin="crayon"] .title { font-size: clamp(36px, 7.4vw, 64px); }
 body[data-skin="crayon"] .lvl .ln, body[data-skin="crayon"] .seg.games button { font-size: 16px; }
 #timer { width: min(220px, 100%); height: 8px; border-radius: 6px; border: 2px solid var(--ink); background: var(--night-2); overflow: hidden; }
 #timerFill { height: 100%; width: 100%; background: var(--sun); }
+
+/* title screen only: back to the GameOn arcade, and the code. The score strip makes room for them. */
+#hud.atmenu { display: flex; }
+#hud.atmenu .mid { flex: 1 1 0; }
+#hud.atmenu .pl.p2 { margin-left: auto; }
+.home { flex: none; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 12px; border: 3px solid var(--ink); border-radius: 12px; background: var(--night-2); color: var(--on-night); box-shadow: 0 3px 0 var(--ink); font: 900 15px var(--ui); text-decoration: none; }
+.home.gh { padding: 0; }
+.home svg { width: 22px; height: 22px; fill: currentColor; }
+.home:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.home:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+@media (max-width: 640px) { #hud.atmenu .slots { display: none; } }
+@media (max-width: 380px) { #hud.atmenu { gap: 6px; } #hud.atmenu .of { display: none; } }
+@media (max-height: 520px) { .home { min-width: 36px; height: 36px; } }
 
 /* ---------- stage ---------- */
 #stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
@@ -328,11 +353,13 @@ body.gp #bar, body.kb #bar, body.notouch #bar { justify-content: center; }
 </style>
 
 <div id="app">
-  <header id="hud">
+  <header id="hud" class="atmenu">
+    <a class="home" href="https://jwildfire.github.io/gameon/">GameOn</a>
     <div class="pl p1" id="pl1"><span class="dot"></span><span class="nm" id="n1">Red</span><span class="sc" id="s1">0</span><span class="of" id="o1">/10</span><span class="slots" id="slots0"></span></div>
     <div class="mid"><div id="lvlName">Backyard Bounce</div><div id="waveTxt">Pick a level</div><div id="timer"><div id="timerFill"></div></div>
       <div class="looks"><button class="look" id="skinBtn" title="Change the skin">Sunday Comics</button><button class="look" id="itemBtn" title="Switch item style">Pixel items</button></div></div>
     <div class="pl p2" id="pl2"><span class="dot"></span><span class="nm" id="n2">Blue</span><span class="sc" id="s2">0</span><span class="of" id="o2">/10</span><span class="slots" id="slots1"></span></div>
+    <a class="home gh" href="https://github.com/jwildfire/trampoline-battle" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
   </header>
 
   <main id="stage">
@@ -18743,6 +18770,14 @@ function openMenu() {
   renderHud();
 }
 function bindMenu() {
+  // the GameOn and GitHub links belong to the title screen: they come and go with the menu
+  const syncHome = () => {
+    const off = $('#menu').hidden;
+    $('#hud').classList.toggle('atmenu', !off);
+    for (const a of document.querySelectorAll('.home')) a.hidden = off;
+  };
+  new MutationObserver(syncHome).observe($('#menu'), { attributes: true, attributeFilter: ['hidden'] });
+  syncHome();
   for (const t of [0, 1]) {
     $('#name' + (t + 1)).addEventListener('input', e => { settings.names[t] = e.target.value.trim() || (t ? 'Blue' : 'Red'); saveSettings(); renderHud(); buildMenuNames(); });
   }
@@ -18819,10 +18854,13 @@ function buildMenuNames() {
   // with a controller in use the key card shows the controller's buttons instead
   const who = GP.seats.map((pi, k) => pi == null ? null : `Controller ${k + 1}: ${k >= 2 && !isFour() && !one ? nameOf(seatTeam(k)) + ' (helping)' : seatName(k)}`).filter(Boolean);
   $('#partyBtn').hidden = GP.seats.filter(x => x != null).length < 2;
-  $('#padCard').innerHTML = '<b>Controller</b><br><span class="gb w">Stick</span> or <span class="gb w">D-pad</span> move · <span class="gb a">A</span> jump · <span class="gb x">X</span> punch · <span class="gb b">B</span> slam · <span class="gb y">Y</span> or <span class="gb w">RB</span> use item'
+  const card = $('#padCard');
+  card.innerHTML = '<b>Controller</b><br><span class="gb w">Stick</span> or <span class="gb w">D-pad</span> move · <span class="gb a">A</span> jump · <span class="gb x">X</span> punch · <span class="gb b">B</span> slam · <span class="gb y">Y</span> or <span class="gb w">RB</span> use item'
     + '<br>On the crane: the stick slides the hook, up swaps fighter, <span class="gb a">A</span> drops'
     + '<br><span class="gb w">Start</span> pause · <span class="gb w">View</span> skip level · in menus <span class="gb a">A</span> picks, <span class="gb b">B</span> goes back'
-    + (who.length ? '<br>' + who.join(' · ') : '<br>Press any button on a controller to join.');
+    + '<br>';
+  // player names go in as plain text, never as markup
+  card.append(who.length ? who.join(' · ') : 'Press any button on a controller to join.');
 }
 
 // ================= input =================
@@ -18862,7 +18900,7 @@ function press(t, a, slot = 0) {
   else if (a === 'jumpOrSlam') { if (lv.some(r => r.touch)) lv.forEach(jump); else lv.forEach(slam); }
 }
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || (e.target.classList && e.target.classList.contains('home'))) return;
   const m = KEYMAP[e.code];
   if (m || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;

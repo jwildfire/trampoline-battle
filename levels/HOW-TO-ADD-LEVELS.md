@@ -73,7 +73,8 @@ New items: `Object.assign(ITEMS, { xa_snowball: { label, r, m, life, sprite: 'xa
 A local server is already running at http://localhost:8765 serving the repo root. Build a test page and drive it in the built-in browser **in your own tab** (create one with `tabs_create` and pass its `tabId` to every browser call; other helpers share the browser):
 
 ```bash
-cd /Users/jwildfire/Documents/games/trampoline-battle && python3 -c "s=open('index.html').read(); f=open('levels/YOURFILE.js').read(); open('tmp/test-YOURPREFIX.html','w').write(s.replace('// <<EXTRA LEVELS>>', f))"
+# from the repo folder
+python3 -c "s=open('index.html').read(); f=open('levels/YOURFILE.js').read(); open('tmp/test-YOURPREFIX.html','w').write(s.replace('// <<EXTRA LEVELS>>', f))"
 ```
 
 Syntax check first: extract the `<script>` of your test page to a .js file in your scratch space and run `node --check`. Then in the browser (`http://localhost:8765/tmp/test-YOURPREFIX.html`), `window.__tb` gives you `MINIS`, `settings`, `startGame()`, `frame(n)` (runs n frames instantly, then draws), `press(team, 'up'|'down'|'punch')`, `getRags()`, `getBeds()`, `G`, `state()`. Example:

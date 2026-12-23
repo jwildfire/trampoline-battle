@@ -2,7 +2,11 @@
 
 A ragdoll brawl on trampolines, designed with my kids. Touch the ground and you're out.
 
-**Play:** open `index.html` in any browser. It's one self-contained file and works on desktop, iPad and phones (turn the phone sideways).
+**Play:** https://jwildfire.github.io/trampoline-battle/
+
+Made by Jeremy and the kids. Part of the [GameOn arcade](https://jwildfire.github.io/gameon/).
+
+It works on desktop, iPad and phones (turn the phone sideways). The game is one file, so you can also open `index.html` straight from this folder.
 
 ## Modes
 
