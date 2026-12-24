@@ -18738,7 +18738,7 @@ function of_swung(r, on, hx, hy, R) { const n = r.p.neck; r.swing = { t: G.t, on
 function of_blow(r, d) {
   const w = r.swing; if (!w || G.t - w.t > d || G.t < w.t) return null;
   if (w.on && w.ax == null) {
-    const o = w.on, c = o.cat, x0 = r.p.neck.x + w.f * w.x, y0 = r.p.neck.y + w.y, x = c && c.cx != null ? c.cx : o.p.pelvis.x, y = c && c.cx != null ? c.cy : o.p.neck.y, s = OF_KIND[o.kind].sc, k = Math.min(1, 1 / Math.max(.01, Math.hypot((x0 - x) / (24 * s), (y0 - y) / (13 * s))));
+    const o = w.on, c = o.cat, x0 = r.p.neck.x + w.f * w.x, y0 = r.p.neck.y + w.y, x = c && c.cx != null ? c.cx : o.p.pelvis.x, y = c && c.cx != null ? c.cy : o.p.neck.y, s = OF_KIND[o.kind].sc, k = Math.min(1, 1 / Math.max(.01, Math.hypot((x0 - x) / (30 * s), (y0 - y) / (16 * s))));
     w.ax = x + (x0 - x) * k; w.ay = y + (y0 - y) * k;
   } else if (!w.on && w.gap == null) {
     // the nearest cat in front of him that it did not hit: how far from his neck that cat's picture begins
