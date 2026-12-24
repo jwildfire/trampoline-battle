@@ -17,11 +17,11 @@ for (const [name, h] of Object.entries(HEADS)) {
   rows.forEach((r, y) => [...r].forEach((c, x) => { d[y * w + x] = Math.max(0, L.indexOf(c)); }));
   parts.push({ name, head: h, w, h: rows.length, d });
 }
-// tallest first onto shelves
-const W = 512; let x = 0, y = 0, row = 0;
-for (const p of [...parts].sort((a, b) => b.h - a.h)) {
+// onto shelves in the order they come, each from an even column: alike pictures side by side pack smallest
+const W = 640; let x = 0, y = 0, row = 0;
+for (const p of parts) {
   if (x + p.w > W) { x = 0; y += row; row = 0; }
-  p.x = x; p.y = y; x += p.w; row = Math.max(row, p.h);
+  p.x = x; p.y = y; x += p.w + p.w % 2; row = Math.max(row, p.h);
 }
 const H = y + row, px = new Uint8Array(W * H);
 for (const p of parts) for (let j = 0; j < p.h; j++) px.set(p.d.subarray(j * p.w, j * p.w + p.w), (p.y + j) * W + p.x);
@@ -32,7 +32,8 @@ for (const p of parts) {
   if (p.b) { const { head, neck, tb, c, feet, paw, back, grab, own, ha, up } = p.b; F[p.name] = { r, head, neck, c, feet, paw, back, ...(tb && { tb }), ...(grab && { grab }), ...(own && { own, ha }), ...(up && { up }) }; }
   else { const { art, ...pts } = p.head; HD[p.name] = { r, ...Object.fromEntries(Object.entries(pts).filter(([, v]) => v)) }; }
 }
-const js = `const OF_PNG = ${JSON.stringify(PAL)};\nconst OF_ATLAS = '${uri}';\nconst OF_FRAMES = ${JSON.stringify(F)};\nconst OF_HEADS = ${JSON.stringify(HD)};\n`;
+const bare = o => JSON.stringify(o).replace(/"(\w+)":/g, '$1:'); // no quotes round the names: 1.5 KB less
+const js = `const OF_PNG = ${JSON.stringify(PAL)};\nconst OF_ATLAS = '${uri}';\nconst OF_FRAMES = ${bare(F)};\nconst OF_HEADS = ${bare(HD)};\n`;
 console.log(`${parts.length} pictures, ${W}x${H}, PNG ${png.length} bytes, ${js.length} bytes in the page`);
 if (args.has('--check')) { fs.mkdirSync(path.join(root, 'tmp'), { recursive: true }); (await import('./check.mjs')).checkSheet(path.join(root, 'tmp', 'orange-check.png'), 5); fs.writeFileSync(path.join(root, 'tmp', 'orange-atlas.png'), png); }
 if (!args.has('--dry')) {
