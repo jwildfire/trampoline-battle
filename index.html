@@ -516,22 +516,21 @@ body[data-skin="orange"] .pad button small { font: 400 calc(var(--u) * 10)/1 var
 body[data-skin="orange"] .pad button.held { transform: translateY(calc(var(--u) * 2)); }
 body[data-skin="orange"] .pad .itm img { width: calc(var(--u) * 22); height: calc(var(--u) * 18); }
 @media (max-width: 1120px) { body[data-skin="orange"] .pl .nm { max-width: 12vw; } }
-/* sideways phone: the same choices in less room */
-@media (max-height: 520px) {
-  body[data-skin="orange"] #menu .panel { padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 5); }
-  body[data-skin="orange"] :is(.tag, #modeSeg ~ *, #goNote) { display: none; }
-  body[data-skin="orange"] #menu .row:not(#moreStuff *) .lab { display: none; }
-  body[data-skin="orange"] .engines { margin-bottom: calc(var(--u) * 4); gap: calc(var(--u) * 4); }
-  body[data-skin="orange"] .engines button { padding: calc(var(--u) * 4) 0 calc(var(--u) * 5); }
-  body[data-skin="orange"] .engines .em { display: none; }
-  body[data-skin="orange"] .seg.games { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: calc(var(--u) * 4); }
-  body[data-skin="orange"] .seg.games img { display: none; }
-  body[data-skin="orange"] .seg.games button { font-weight: 400; justify-content: center; padding: calc(var(--u) * 4) 0 calc(var(--u) * 5); }
-  body[data-skin="orange"] .row { margin-bottom: calc(var(--u) * 4); }
-  body[data-skin="orange"] .go-row { margin-top: calc(var(--u) * 6); gap: calc(var(--u) * 6); }
-  body[data-skin="orange"] :is(#startBtn, #moreBtn) { margin-bottom: calc(var(--u) * 4); }
-  body[data-skin="orange"] #hud { min-height: calc(var(--u) * 18); }
-}
+/* a low window: the same choices in less room; .o-tiny is a phone held sideways (see oUnit) */
+body[data-skin="orange"]:not(.o-note) #goNote { display: none; }
+body[data-skin="orange"].o-tiny #menu .panel { padding: calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 5); }
+body[data-skin="orange"].o-snug :is(.tag, #modeSeg ~ *) { display: none; }
+body[data-skin="orange"].o-snug #menu .row:not(#moreStuff *) .lab { display: none; }
+body[data-skin="orange"].o-tiny .engines { margin-bottom: calc(var(--u) * 4); gap: calc(var(--u) * 4); }
+body[data-skin="orange"].o-tiny .engines button { padding: calc(var(--u) * 4) 0 calc(var(--u) * 5); }
+body[data-skin="orange"].o-tiny .engines .em { display: none; }
+body[data-skin="orange"].o-snug .seg.games { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: calc(var(--u) * 4); }
+body[data-skin="orange"].o-snug .seg.games img { display: none; }
+body[data-skin="orange"].o-snug .seg.games button { font-weight: 400; justify-content: center; padding: calc(var(--u) * 4) 0 calc(var(--u) * 5); }
+body[data-skin="orange"].o-snug .row { margin-bottom: calc(var(--u) * 4); }
+body[data-skin="orange"].o-snug .go-row { margin-top: calc(var(--u) * 6); gap: calc(var(--u) * 6); }
+body[data-skin="orange"].o-snug :is(#startBtn, #moreBtn) { margin-bottom: calc(var(--u) * 4); }
+body[data-skin="orange"].o-tiny #hud { min-height: calc(var(--u) * 18); }
 /* phone held upright: cats above, choices below */
 @media (max-aspect-ratio: 9/10) {
   body[data-skin="orange"] #app { padding-inline: calc(var(--u) * 3); }
@@ -19439,7 +19438,11 @@ function oPaused() {
 // ---- the page around the game: title view, icons and the size of a page pixel ----
 // --u is one page pixel (a whole number of screen pixels); every size in the Orange styles is counted in it.
 function oUnit(vw, vh) {
-  const D = window.devicePixelRatio || 1, u = Math.max(Math.ceil(1.5 * D), Math.round(Math.min(vh / 400, vw / 560) * D)) / D, tall = vw < vh * .9;
+  const D = window.devicePixelRatio || 1, tall = vw < vh * .9, room = tall ? vw / 234 : Math.min(vh / 232, vw / 430);
+  let u = Math.max(Math.ceil(1.5 * D), Math.round(Math.min(vh / 400, vw / 560) * D)) / D;
+  // a small window: a smaller pixel (a half one if it must be), so the whole panel fits
+  if (u > room) { let n = Math.floor(room * D); if (n < 1.3 * D) n = Math.floor(room * D * 2) / 2; u = Math.max(1.25, n / D); }
+  const b = document.body.classList; b.toggle('o-note', vh >= 351 * u); b.toggle('o-snug', vh < Math.max(520, 340 * u)); b.toggle('o-tiny', vh < Math.max(520, 260 * u));
   OW.u = u; OW.tall = tall; OW.pw = tall ? vw : Math.round(Math.min(250 * u, vw * .5) * D) / D;
   const st = document.documentElement.style; st.setProperty('--u', u + 'px'); st.setProperty('--pw', OW.pw + 'px');
 }
@@ -21311,7 +21314,7 @@ function start(data) {
   applySkin();
   renderLooks();
   // Orange resizes at the start of the next frame and draws at once, so there is never an empty one
-  new ResizeObserver(() => { if (isO() && OW.w) requestAnimationFrame(() => { resize(); draw(); }); else resize(); }).observe($('#stage'));
+  let seen = false; new ResizeObserver(() => { if (seen && isO()) requestAnimationFrame(() => { resize(); draw(); }); else { resize(); if (isO()) draw(); } seen = true; }).observe($('#stage'));
   bindMenu();
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
