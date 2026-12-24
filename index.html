@@ -409,6 +409,7 @@ body[data-skin="orange"] #timer { height: calc(var(--u) * 4); width: min(calc(va
 body[data-skin="orange"] #timerFill { background: linear-gradient(#fdeeac 25%, #f7d25e 25% 75%, #e2a93a 75%); }
 body[data-skin="orange"] .look { font: 400 calc(var(--u) * 10)/1 var(--ui); border: 0; border-radius: 0; padding: calc(var(--u) * 2) calc(var(--u) * 5) calc(var(--u) * 3); color: #fdf3dd; background: #4c3338; box-shadow: var(--frame), inset 0 calc(var(--u) * -1) 0 #34202f; }
 body[data-skin="orange"] .looks { gap: calc(var(--u) * 5); }
+body[data-skin="orange"] #hud.o-busy .looks { visibility: hidden; } /* a round is on: they come back in the menu and while paused */
 body[data-skin="orange"] :is(.home, .tool) { --f: #6b433d; --hi: #ad7a52; --lo: #4c3338; color: #fdf3dd; }
 body[data-skin="orange"] .home { font: 700 calc(var(--u) * 10)/1 var(--ui); min-width: calc(var(--u) * 20); height: calc(var(--u) * 20); padding: 0 calc(var(--u) * 7); }
 body[data-skin="orange"] .home.gh { padding: 0; }
@@ -434,7 +435,7 @@ body[data-skin="orange"] #hud.atmenu :is(.pl, #waveTxt, #timer) { display: none;
 body[data-skin="orange"] #app:has(#hud.atmenu) .pad { display: none; }
 body[data-skin="orange"] .overlay { padding: calc(var(--u) * 5) calc(var(--u) * 3) calc(var(--u) * 9); }
 body[data-skin="orange"] #menu { background: none; place-items: center start; }
-body[data-skin="orange"] .panel { --f: #fdf3dd; --hi: #ffffff; --lo: #e6c390; padding: calc(var(--u) * 6) calc(var(--u) * 8) calc(var(--u) * 7); }
+body[data-skin="orange"] .panel { position: relative; --f: #fdf3dd; --hi: #ffffff; --lo: #e6c390; padding: calc(var(--u) * 6) calc(var(--u) * 8) calc(var(--u) * 7); }
 body[data-skin="orange"] #menu .panel { width: calc(var(--pw) - var(--u) * 12); }
 body[data-skin="orange"] .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 body[data-skin="orange"] :is(.tag, .note, #lvlBlurb, .modecard p, .lvl .lb) { font: 400 calc(var(--u) * 10)/1.2 var(--ui); }
@@ -584,7 +585,7 @@ body[data-skin="orange"].o-tiny #hud { min-height: calc(var(--u) * 18); }
           <button class="big" id="startBtn">Just Bounce</button>
           <button class="moreBtn" id="moreBtn" aria-expanded="false" aria-controls="moreStuff">More stuff <span aria-hidden="true">▾</span></button>
           <button class="big party" id="partyBtn" hidden>Party Battle: everyone in <span class="gb y hint">Y</span></button>
-          <p class="note" id="goNote">A random level, skin and items every round.</p>
+          <p class="note" id="goNote">A random level and items every round.</p>
         </div>
         <div id="moreStuff" hidden>
           <div class="row">
@@ -787,10 +788,10 @@ const LEVELS = [
 ];
 
 // ================= settings =================
-const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, shake: true, four: false, fighters: 'orange' };
+const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'orange', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, shake: true, four: false, fighters: 'orange' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('tb3-settings') || '{}')); } catch (e) {}
 // new defaults: rounds are "you tell me" and everything else shuffles
-if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'random', items: 'random', mini: 'random', level: 'random' });
+if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'orange', items: 'random', mini: 'random', level: 'random' });
 // More stuff always starts closed: every visit begins with the one big button
 settings.more = false;
 // who fights: Orange the cat (also for settings saved before the choice existed) or the classic stick fighters
@@ -6080,7 +6081,7 @@ MINIS.push({
       ctx.fillStyle = '#e9c9a0'; ctx.fillRect(-20, 150, W + 40, GROUND - 150);
       ctx.fillStyle = '#d9b48a'; for (let y = 170; y < GROUND; y += 40) ctx.fillRect(-20, y, W + 40, 4);
       ctx.fillStyle = INK; ctx.fillRect(-20, 146, W + 40, 6);
-      for (const x of [140, 820]) { xa_rrect(x - 40, 40, 80, 50, 6, '#2f6fe0'); xa_text(x < 480 ? 'GO RED' : 'GO BLUE', x, 65, 13, '#ffffff'); }
+      for (const x of [140, 820]) { xa_rrect(x - 40, 40, 80, 50, 6, ctx === vx ? PCOL[+(x > 480)] : '#2f6fe0'); xa_text(x < 480 ? 'GO RED' : 'GO BLUE', x, 65, 13, '#ffffff'); }
       ctx.fillStyle = '#ffc928'; ctx.fillRect(476, 160, 8, GROUND - 160);
       ctx.fillStyle = INK; ctx.fillRect(472, 160, 4, GROUND - 160); ctx.fillRect(484, 160, 4, GROUND - 160);
     }
@@ -17602,17 +17603,17 @@ const SKINS = {
 };
 const SKIN_ORDER = ['orange', 'comics', 'arcade', 'crayon'];
 let FD = SKINS.orange.font, FDK = 1;
-// "Just Bounce" (More stuff closed) rolls a random skin and item style each round into G.look
+// "Just Bounce" (More stuff closed) stays in Orange, or in the look somebody picked, and rolls the item style each round into G.look
 const skin = () => (G.look && G.look.skin) || (settings.skin !== 'random' && SKINS[settings.skin] && settings.skin) || 'orange';
 const itemStyle = () => (G.look && G.look.items) || (settings.items !== 'random' && settings.items) || 'pixel';
 const isRandom = () => !settings.more;
-// Orange comes up more than half the time, the other looks share the rest
+// Shuffle, for whoever picks it in More stuff: Orange comes up more than half the time, the other looks share the rest
 const rollSkin = () => Math.random() < .58 ? 'orange' : pick(SKIN_ORDER.slice(1));
 function randomLook() {
-  const rs = isRandom() || settings.skin === 'random', ri = isRandom() || settings.items === 'random';
+  const rs = !isRandom() && settings.skin === 'random', ri = isRandom() || settings.items === 'random';
   if (!rs && !ri) { if (G.look) { G.look = null; applySkin(); buildIcons(); } return; }
   // the first round after the title screen keeps the title's look; after that they roll
-  G.look = { skin: rs ? G.rolled ? rollSkin() : skin() : settings.skin, items: ri ? pick(['pixel', 'sticker']) : settings.items };
+  G.look = { skin: rs ? G.rolled ? rollSkin() : skin() : SKINS[settings.skin] ? settings.skin : 'orange', items: ri ? pick(['pixel', 'sticker']) : settings.items };
   G.rolled = true;
   applySkin(); buildIcons();
   padState[0] = {}; padState[1] = {};
@@ -17908,11 +17909,18 @@ function oResize(vw, vh) {
   OW.D = D; OW.n = Math.max(1, Math.round(1.5 * scale * D));
   pr = D / OW.n; OW.k = scale * pr;
   OW.ox = Math.round(offX * pr); OW.oy = Math.round(offY * pr); offX = OW.ox / pr; offY = OW.oy / pr;
-  OW.w = Math.ceil(vw * pr); OW.h = Math.ceil(vh * pr);
+  OW.w = Math.max(1, Math.ceil(vw * pr)); OW.h = Math.max(1, Math.ceil(vh * pr)); // a hidden frame has no size at all
   cv.style.width = OW.w / pr + 'px'; cv.style.height = OW.h / pr + 'px';
   if (cv.width !== OW.w || cv.height !== OW.h) { cv.width = OW.w; cv.height = OW.h; }
   if (oV.width !== OW.w || oV.height !== OW.h) { oV.width = OW.w; oV.height = OW.h; OW.ix = new Uint8Array(OW.w * OW.h); OW.al = new Uint8Array(OW.w * OW.h); oCanvasSize(OW.w, OW.h); }
-  OW.seq++; oDropScene(); oFree(oSpr); oFree(oTxt);
+  OW.seq++; oDropScene(); oFree(oSpr); oFree(oTxt); oFree(oArt);
+}
+
+// painting everything again takes a while: as long as the window keeps changing, the old picture is stretched to fit
+let oSettle = 0;
+function oResizing() {
+  oUnit(innerWidth, innerHeight); cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  clearTimeout(oSettle); oSettle = setTimeout(() => { if (isO()) { resize(); draw(); } }, 150);
 }
 
 // ---- words ----
@@ -18141,11 +18149,13 @@ function oStill(key, draw) {
   key = `still${key}|${OV.back}|${OM.a}|${OM.e}|${OM.f}`; let s = oArt.get(key);
   if (!s) {
     const { px, all } = OV, w = OW.w; OV.px = new Int32Array(w * OW.h); OV.all = new Uint8Array(all.length); OV.hold = true;
-    draw(); oFlush(true, false, OV.back);
-    const R = oRects(OV.all, []), x0 = Math.min(...R.map(q => q.x0)), y0 = Math.min(...R.map(q => q.y0)), x1 = Math.min(w, Math.max(...R.map(q => q.x1))), y1 = Math.max(...R.map(q => q.y1)), W2 = Math.max(1, x1 - x0) | 0, H2 = Math.max(1, y1 - y0) | 0, img = new ImageData(W2, H2), d = new Int32Array(img.data.buffer);
-    if (R.length) for (let y = 0; y < H2; y++) d.set(OV.px.subarray((y + y0) * w + x0, (y + y0) * w + x0 + W2), y * W2);
-    s = document.createElement('canvas'); s.width = W2; s.height = H2; s.getContext('2d').putImageData(img, 0, 0); s.x = R.length ? x0 : 0; s.y = R.length ? y0 : 0; s.d = d;
-    OV.px = px; OV.all = all; OV.hold = false; oArt.set(key, s);
+    try {
+      draw(); oFlush(true, false, OV.back);
+      const R = oRects(OV.all, []), x0 = Math.min(...R.map(q => q.x0)), y0 = Math.min(...R.map(q => q.y0)), x1 = Math.min(w, Math.max(...R.map(q => q.x1))), y1 = Math.max(...R.map(q => q.y1)), W2 = Math.max(1, x1 - x0) | 0, H2 = Math.max(1, y1 - y0) | 0, img = new ImageData(W2, H2), d = new Int32Array(img.data.buffer);
+      if (R.length) for (let y = 0; y < H2; y++) d.set(OV.px.subarray((y + y0) * w + x0, (y + y0) * w + x0 + W2), y * W2);
+      s = document.createElement('canvas'); s.width = W2; s.height = H2; s.getContext('2d').putImageData(img, 0, 0); s.x = R.length ? x0 : 0; s.y = R.length ? y0 : 0; s.d = d;
+    } finally { OV.px = px; OV.all = all; OV.hold = false; }
+    oArt.set(key, s);
   }
   const { px, all, nx } = OV, w = OW.w, d = s.d, W2 = s.width;
   oSplit(s.x, s.y, W2, s.height, (free, x, y, a, b) => {
@@ -18898,7 +18908,7 @@ function oShelf(P, S, x, y, w, sd) { const { K, T, P: PK, B, V, Y: YL, S: N } = 
 function oWindow(P, S, x, y, w, h, night) { const { K, B, S: N, Y: YL, T } = OQ, X = S.X(x), Yy = S.Y(y), a = oZ(w), b = oZ(h); P.r(X - 4, Yy - 4, a + 8, b + 8, K[3]); P.r(X - 3, Yy - 3, a + 6, b + 6, K[8]); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) P.s(X + i, Yy + j, night ? (oH(i, j, 3) > .992 ? N[5] : j < b * .6 ? B[1] : oMix(B[1], OQ.V[2], .6)) : j > b * .78 + Math.sin(i / 9) * 2 ? T[3] : j < b * .4 ? B[4] : B[5]); if (night) P.ball(X + a * .7, Yy + b * .3, 6, 6, [K[7], K[8]]); else { P.r(X + 4, Yy + (b >> 2), a >> 2, 3, N[5]); P.r(X + 6, Yy + (b >> 2) - 2, a >> 3, 2, N[5]); } P.r(X + (a >> 1) - 1, Yy, 2, b, K[8]); P.r(X, Yy + (b >> 1) - 1, a, 2, K[8]); P.r(X - 7, Yy + b + 4, a + 14, 3, K[6]); P.r(X - 7, Yy + b + 4, a + 14, 1, K[8]); P.r(X - 7, Yy + b + 7, a + 14, 1, K[3]); }
 function oCurtain(P, S, x, y, w, h, R) { for (const s of [0, 1]) { const X = S.X(x + (s ? w : 0)), W2 = oZ(26); for (let j = 0; j < oZ(h + 26); j++) { const q = j / oZ(h + 26), b = Math.round(W2 * (q < .62 ? 1 - q * .75 : .53 + (q - .62) * .9)); for (let i = 0; i < b; i++) { const v = (i + (j >> 4)) % 5, X1 = s ? X + 6 - i + 2 : X - 8 + i; P.s(X1, S.Y(y) - 7 + j, Math.abs(q - .62) < .03 ? OQ.Y[2] : v === 0 ? R[1] : v === 2 ? R[3] : R[2]); } } } P.r(S.X(x) - 13, S.Y(y) - 9, oZ(w) + 26, 2, OQ.K[2]); }
 function oCatTree(P, S, x, h) { const { K, T, P: PK } = OQ, X = S.X(x), b = S.gy, H = oZ(h); const shelf = (dx, y, w) => { P.r(X + dx - (w >> 1), b - y, w, 5, T[2]); P.r(X + dx - (w >> 1), b - y, w, 2, T[4]); P.r(X + dx - (w >> 1), b - y + 4, w, 1, T[1]); }, post = (dx, y0, y1) => { for (let y = y0; y < y1; y++) for (let i = 0; i < 6; i++) P.s(X + dx - 3 + i, b - y, (y + (i >> 1)) % 4 === 0 ? K[3] : i < 2 ? K[6] : i > 4 ? K[4] : K[5]); }; post(0, 4, H); post(-oZ(24), 4, H * .55); shelf(0, 5, oZ(84)); shelf(-oZ(24), Math.round(H * .56), oZ(52)); shelf(oZ(2), H, oZ(54)); const hx = X + oZ(2), hy = b - Math.round(H * .3); P.r(hx + 3, hy - 8, oZ(34), oZ(30), T[2]); P.r(hx + 3, hy - 8, oZ(34), 2, T[4]); P.ball(hx + 3 + oZ(17), hy - 8 + oZ(17), oZ(10), oZ(10), [T[0]]); for (let j = 0; j < 9; j++) P.s(X - oZ(40), b - Math.round(H * .56) + 5 + j, K[1]); P.ball(X - oZ(40), b - Math.round(H * .56) + 16, 2.6, 2.6, [PK[1], PK[2], PK[3]]); return [[x + 2, GROUND - h], [x - 24, GROUND - Math.round(h * .56)]]; }
-function oPic(P, S, x, y, w, h, coat) { const { K, B, V, P: PK } = OQ, X = S.X(x), Yy = S.Y(y), a = oZ(w), b = oZ(h); P.r(X - 3, Yy - 3, a + 6, b + 6, K[3]); P.r(X - 3, Yy - 3, a + 6, 1, OQ.Y[2]); P.r(X - 2, Yy - 2, a + 4, b + 4, OQ.Y[1]); P.r(X, Yy, a, b, B[4]); P.r(X, Yy + Math.round(b * .7), a, b - Math.round(b * .7), OQ.T[3]); const cat = oCat('sit', coat, Math.round(b * .82), 0), q = cat.getContext('2d').getImageData(0, 0, cat.width, cat.height), d = new Uint32Array(q.data.buffer); for (let j = 0; j < cat.height; j++) for (let i = 0; i < cat.width; i++) if (d[j * cat.width + i] >>> 24) P.s(X + ((a - cat.width) >> 1) + i, Yy + b - cat.height - 1 + j, d[j * cat.width + i]); }
+function oPortrait(P, S, x, y, w, h, coat) { const { K, B, V, P: PK } = OQ, X = S.X(x), Yy = S.Y(y), a = oZ(w), b = oZ(h); P.r(X - 3, Yy - 3, a + 6, b + 6, K[3]); P.r(X - 3, Yy - 3, a + 6, 1, OQ.Y[2]); P.r(X - 2, Yy - 2, a + 4, b + 4, OQ.Y[1]); P.r(X, Yy, a, b, B[4]); P.r(X, Yy + Math.round(b * .7), a, b - Math.round(b * .7), OQ.T[3]); const cat = oCat('sit', coat, Math.round(b * .82), 0), q = cat.getContext('2d').getImageData(0, 0, cat.width, cat.height), d = new Uint32Array(q.data.buffer); for (let j = 0; j < cat.height; j++) for (let i = 0; i < cat.width; i++) if (d[j * cat.width + i] >>> 24) P.s(X + ((a - cat.width) >> 1) + i, Yy + b - cat.height - 1 + j, d[j * cat.width + i]); }
 function oDado(P, S, y, C, z) { const y0 = S.Y(y); for (let yy = y0; yy < S.gy; yy++) for (let x = 0; x < P.w; x++) { const q = yy - y0, u = x % z; P.s(x, yy, q === 0 ? C[4] : q < 4 ? C[3] : q === 4 ? C[0] : yy > S.gy - 6 ? (yy === S.gy - 6 ? C[4] : C[2]) : u === 0 ? C[0] : u === 1 ? C[3] : C[2]); } }
 function oRoom(S, o) {
   const P = new OPaint(S.w, S.h, 1), { K, V, T, B, P: PK, S: N } = OQ; o.wall(P); if (o.dado) oDado(P, S, ...o.dado);
@@ -18933,10 +18943,10 @@ OSCENE.room = S => {
     dado: wash ? null : [spook ? 440 : 470, spook ? [V[0], V[0], oMix(V[0], K[1], .5), K[1], K[2]] : night ? [V[1], V[2], V[2], V[3], V[4]] : [K[6], K[7], K[8], N[5], N[5]], spook ? 22 : 12], floor: 'wood', fc: spook || night ? [V[0], oMix(V[0], K[1], .6), oMix(V[1], K[1], .6), K[2], K[3]] : 0,
     dress: P => {
       if (wash) { for (let x = 6; x < S.w; x += oZ(64)) { P.r(x, 0, 3, S.Y(96), N[2]); P.r(x, 0, 1, S.Y(96), N[4]); } for (const y of [40, 92]) { P.r(0, S.Y(y), S.w, 4, N[2]); P.r(0, S.Y(y), S.w, 1, N[5]); } return; }
-      if (spook) { for (const x of [-190, 96, 700, 1040]) { for (let j = 0; j < oZ(190); j++) { const a = oZ(58) - (j < oZ(58) ? Math.round(oZ(58) - Math.sqrt(oZ(58) ** 2 - (oZ(58) - j) ** 2)) : 0); if (x > 100 || x < 0) for (let i = -a; i <= a; i++) P.s(S.X(x + 58) + i, S.Y(150) + j, Math.abs(i) >= a - 2 ? K[2] : i % 9 === 0 || j % 14 === 0 ? V[0] : oH(i, j) > .994 ? N[4] : oMix(B[0], B[1], .6)); } } oPic(P, S, -40, 190, 72, 92, 'black'); oPic(P, S, 940, 190, 72, 92, 'gray'); return; }
+      if (spook) { for (const x of [-190, 96, 700, 1040]) { for (let j = 0; j < oZ(190); j++) { const a = oZ(58) - (j < oZ(58) ? Math.round(oZ(58) - Math.sqrt(oZ(58) ** 2 - (oZ(58) - j) ** 2)) : 0); if (x > 100 || x < 0) for (let i = -a; i <= a; i++) P.s(S.X(x + 58) + i, S.Y(150) + j, Math.abs(i) >= a - 2 ? K[2] : i % 9 === 0 || j % 14 === 0 ? V[0] : oH(i, j) > .994 ? N[4] : oMix(B[0], B[1], .6)); } } oPortrait(P, S, -40, 190, 72, 92, 'black'); oPortrait(P, S, 940, 190, 72, 92, 'gray'); return; }
       if (!toys && id !== 'xb_pillow') { oShelf(P, S, 268, 160, 130, 3); oShelf(P, S, 700, 236, 150, 6); }
       if (toys) { oShelf(P, S, 300, 170, 150, 4); oShelf(P, S, 560, 170, 150, 9); }
-      oWindow(P, S, -230, 150, 130, 120, night); oCurtain(P, S, -230, 150, 130, 120, T); oWindow(P, S, 1030, 150, 130, 120, night); oCurtain(P, S, 1030, 150, 130, 120, T); perch = [...oCatTree(P, S, -60, 190), ...oCatTree(P, S, 1040, 230)]; if (id !== 'xb_pillow') { oPic(P, S, 560, 150, 60, 72, 'tux'); if (id !== 'xb_vacuum') perch.push(...oCatTree(P, S, 892, 214)); }
+      oWindow(P, S, -230, 150, 130, 120, night); oCurtain(P, S, -230, 150, 130, 120, T); oWindow(P, S, 1030, 150, 130, 120, night); oCurtain(P, S, 1030, 150, 130, 120, T); perch = [...oCatTree(P, S, -60, 190), ...oCatTree(P, S, 1040, 230)]; if (id !== 'xb_pillow') { oPortrait(P, S, 560, 150, 60, 72, 'tux'); if (id !== 'xb_vacuum') perch.push(...oCatTree(P, S, 892, 214)); }
     } });
   S.life.push(OL.cats(S, perch.map(([x, y], i) => [x, y + 1, i % 2 ? 'nap' : 'sit', ['gray', 'black', 'tux', 'cream'][i % 4], x > 480 ? 1 : 0, i % 2 ? 44 : 48])));
   if (wash) S.life.push((t, sx, sy) => { for (let i = 0; i < 22; i++) { const f = (oH(i, 2) + t * (.05 + oH(i, 3) * .06)) % 1, r = 1 + Math.round(oH(i, 4) * 4), x = oH(i, 1) * OW.w + Math.sin(t + i) * 6, y = S.Y(570 - f * 560); for (let a = 0; a < 12; a++) oM(a > 6 && a < 9 ? OP.S[5] : OP.B[5], x + Math.cos(a / 12 * 6.283) * r + sx, y + Math.sin(a / 12 * 6.283) * r + sy); } });
@@ -19413,9 +19423,9 @@ function oRail() {
 // a window-sized picture to fill pixel by pixel, one per name. Anything made of many thin slices goes through it, since some
 // browsers draw slices slowly. d: its pixels, row by row. put(y, l, b): show rows y to b, from column l on
 function oPic(name) {
-  let S = oPic[name]; const w = OW.w, h = OW.h; if (S && S.w === w && S.h === h) return S;
+  let S = oPic[name]; const w = OW.w, h = OW.h; if (S) { if (S.w === w && S.h === h) return S; S.c.width = 0; }
   const c = document.createElement('canvas'), x = c.getContext('2d'), i = new ImageData(c.width = w, c.height = h); c.exact = true;
-  return oPic[name] = { w, h, d: new Uint32Array(i.data.buffer), y: new Int32Array(w + 80), s: new Int32Array(w), put(y, l = 0, b = h) { x.putImageData(i, 0, 0, l, y, w - l, b - y); ctx.drawImage(c, l, y, w - l, b - y, l, y, w - l, b - y); } };
+  return oPic[name] = { c, w, h, d: new Uint32Array(i.data.buffer), y: new Int32Array(w + 80), s: new Int32Array(w), put(y, l = 0, b = h) { x.putImageData(i, 0, 0, l, y, w - l, b - y); ctx.drawImage(c, l, y, w - l, b - y, l, y, w - l, b - y); } };
 }
 // lava, water (sea = 1) or milk (2) that climbs the screen, from x0 or the window's edge on. y: the surface, in game units
 function oRise(y, sea, x0) {
@@ -19661,6 +19671,8 @@ function oUnit(vw, vh) {
   const st = document.documentElement.style; st.setProperty('--u', u + 'px'); st.setProperty('--pw', OW.pw + 'px');
 }
 const oTitle = () => !$('#menu').hidden;
+// "More stuff" rolls the menu up, so the new choices come into view under the start button
+function oShowMore() { const p = $('#menu .panel'); p.scrollTo({ top: p.scrollTop + $('#moreBtn').getBoundingClientRect().top - p.getBoundingClientRect().top - 6 * OW.u, behavior: reduceMotion ? 'auto' : 'smooth' }); }
 // on the title screen the world moves over, so the trampoline bounces beside the panel instead of behind it
 function oTitleView(vw, vh) {
   OW.title = oTitle(); const b = oTopBed(); if (!OW.title || !b) return;
@@ -19758,9 +19770,11 @@ function oFighter(r) {
   drawRag(r);
   ctx.restore();
 }
+const oHud = $('#hud');
 function drawOrange() {
   if (!oLUT) oMakeLUT();
   if (oTitle() !== OW.title) resize();
+  oHud.classList.toggle('o-busy', playing() && !G.paused && $('#confirm').hidden);
   ctx = vx;
   const k = OW.k, sx = shakeAmt > .3 ? Math.round(rand(-shakeAmt, shakeAmt) * k) : 0, sy = shakeAmt > .3 ? Math.round(rand(-shakeAmt, shakeAmt) * k) : 0;
   const cam = G.cam || { x: 0, y: 0, z: 1 }, zk = k * cam.z;
@@ -21873,7 +21887,7 @@ function buildMenu() {
   $('#moreBtn').setAttribute('aria-expanded', String(!!settings.more));
   $('#startBtn').textContent = `Just ${ENGINE_WORD[eng][0]}${settings.more ? ', Already' : ''}`;
   $('#goNote').textContent = settings.more ? 'Plays exactly what you picked below.'
-    : g === 'battle' ? 'A random arena, skin and items.' : g === 'party' ? 'A random level, skin and items every round.' : 'A random skin and items every round.';
+    : g === 'battle' ? 'A random arena and items.' : g === 'party' ? 'A random level and items every round.' : 'Random items every round.';
   const o = toOptions();
   $('#toLab').textContent = o.lab;
   $('#toField').hidden = g === 'endless';
@@ -21987,7 +22001,7 @@ function bindMenu() {
     ac(); sfx.click(); settings.rumble = b.dataset.v === 'on'; saveSettings(); buildMenu();
     if (settings.rumble) { rumble(0, .5, .5, 200); if (settings.mode === '2p') rumble(1, .5, .5, 200); }
   });
-  $('#moreBtn').addEventListener('click', () => { ac(); sfx.click(); settings.more = !settings.more; saveSettings(); buildMenu(); previewLevel(); });
+  $('#moreBtn').addEventListener('click', () => { ac(); sfx.click(); settings.more = !settings.more; saveSettings(); buildMenu(); previewLevel(); if (settings.more && isO()) oShowMore(); });
 }
 // skin and item style can change any time, even mid-game
 function setLook(k, v) {
@@ -22431,8 +22445,7 @@ function start(data) {
   buildIcons();
   applySkin();
   renderLooks();
-  // Orange resizes at the start of the next frame and draws at once, so there is never an empty one
-  let seen = false; new ResizeObserver(() => { if (seen && isO()) requestAnimationFrame(() => { resize(); draw(); }); else { resize(); if (isO()) draw(); } seen = true; }).observe($('#stage'));
+  let seen = false; new ResizeObserver(() => { if (seen && isO()) oResizing(); else { resize(); if (isO()) draw(); } seen = true; }).observe($('#stage'));
   bindMenu();
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
