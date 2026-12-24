@@ -11,7 +11,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const ART = process.argv[2] || path.resolve(ROOT, '../hexmachine');
 
 // ---- lettering ----
-const G = readGlyphs(path.join(HERE, 'glyphs.txt')), each = f => Object.fromEntries(Object.entries(G).map(([k, v]) => [k, f(v)]));
+const G = readGlyphs(path.join(HERE, 'glyphs.txt')), each = f => Object.fromEntries(Object.entries(G).map(([k, v]) => [k, f(v, k)]));
 const uri = b => `url(data:font/woff;base64,${b.toString('base64')}) format('woff')`;
 const css = [
   `@font-face{font-family:'Orange Pixel';font-weight:400;src:${uri(makeFont('Orange Pixel', G, { em: 10, base: 7 }))}}`,

@@ -18,10 +18,11 @@ export function readGlyphs(file) {
   return out;
 }
 const at = (p, x, y) => (p[y] && p[y][x]) || 0;
-function scale2x(p) {
+function scale2x(p, back) {
   const h = p.length, w = p[0].length, o = Array.from({ length: h * 2 }, () => new Array(w * 2).fill(0));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const e = at(p, x, y), b = at(p, x, y - 1), d = at(p, x - 1, y), f = at(p, x + 1, y), g = at(p, x, y + 1);
+    const e = at(p, x, y); if (back && !x) { o[y * 2][0] = o[y * 2][1] = o[y * 2 + 1][0] = o[y * 2 + 1][1] = e; continue; }
+    const b = at(p, x, y - 1), d = at(p, x - 1, y), f = at(p, x + 1, y), g = at(p, x, y + 1);
     o[y * 2][x * 2] = d === b && b !== f && d !== g ? d : e;
     o[y * 2][x * 2 + 1] = b === f && b !== d && f !== g ? f : e;
     o[y * 2 + 1][x * 2] = d === g && d !== b && g !== f ? d : e;
@@ -30,9 +31,9 @@ function scale2x(p) {
   return o;
 }
 const smear = g => ({ w: g.w + 1, h: g.h, px: g.px.map(r => [...r, 0].map((v, x) => v || (x && r[x - 1]) ? 1 : 0)) });
-// twice the size, corners rounded, then one pixel fatter to the right and below
-export function grow(g) {
-  const p = scale2x(g.px), w = g.w * 2 + 1, h = g.h * 2 + 1;
+// twice the size, corners rounded (a D keeps its square back), then one pixel fatter to the right and below
+export function grow(g, ch) {
+  const p = scale2x(g.px, ch === 'D'), w = g.w * 2 + 1, h = g.h * 2 + 1;
   const px = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => at(p, x, y) || at(p, x - 1, y) || at(p, x, y - 1) || at(p, x - 1, y - 1) ? 1 : 0));
   return { w, h, px };
 }
