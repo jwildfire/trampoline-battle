@@ -19476,8 +19476,10 @@ function oLeaves(pts, o = {}) {
     const dx = X1(0) - OW.ox, dy = Y1(0) - OW.oy, X = v => X1(v) - dx, Y = v => Y1(v) - dy, m = 4 + z(24), x0 = Math.max(-m, X(Math.min(...pts.map(q => q[0] - q[2]))) - m), x1 = Math.min(OW.w + m, X(Math.max(...pts.map(q => q[0] + q[2]))) + m), y0 = Math.max(-m, Y(Math.min(...pts.map(q => q[1] - q[2]))) - m), y1 = Math.min(OW.h + m, Y(Math.max(...pts.map(q => q[1] + q[2]))) + m), w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
     const im = oKeep(`leaves${w}|${h}|${x0 - X(0)}|${y0 - Y(0)}`, () => {
       const P = new OPaint(w, h, true), { G, T, P: PK } = OQ, C = [oMix(G[0], T[0], .4), G[0], G[1], G[2], G[3], G[4]], q = pts.map(([x, y, r]) => [X(x) - x0, Y(y) - y0, r * k]), S0 = X(0) - x0, step = 13, puffs = [];
-      const inside = (x, y, g) => q.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < (r + g) ** 2);
-      for (const [a, b, r] of q) P.ball(a, b, r + 1.5, r + 1.5, [C[0]], { rough: .16, seed: 3 });
+      // how deep inside the shape every pixel is, worked out once
+      const deep = new Float32Array(w * h).fill(-99), inside = (x, y, g) => x >= 0 && y >= 0 && x < w && y < h && deep[(y | 0) * w + (x | 0)] > -g;
+      for (const [a, b, r] of q) for (let y = Math.max(0, Math.floor(b - r - 5)); y < Math.min(h, b + r + 5); y++) for (let x = Math.max(0, Math.floor(a - r - 5)); x < Math.min(w, a + r + 5); x++) { const d = r - Math.sqrt((x - a) ** 2 + (y - b) ** 2), i = y * w + x; if (d > deep[i]) deep[i] = d; }
+      for (let i = 0; i < w * h; i++) if (deep[i] > -2.5) P.s(i % w, i / w | 0, C[0]);
       // clumps of leaves, the ones in front lower down
       for (let j = -1; j * step * .8 < h + step; j++) for (let i = Math.floor(-S0 / step) - 1; i * step + S0 < w + step; i++) { const a = i * step + S0 + (j & 1) * step * .5 + (oH(i, j, 5) - .5) * 9, b = j * step * .8 + (oH(i, j, 6) - .5) * 8, r = step * (.55 + oH(i, j, 7) * .45); if (inside(a, b, -3)) puffs.push([a, b, r, i * 7 + j]); }
       if (!o.under) puffs.reverse();
