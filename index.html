@@ -4235,7 +4235,8 @@ function aiMini(r, dt) {
   if (here && here.off) r.move = r.p.pelvis.x < W / 2 ? 1 : -1;
 }
 
-function drawHazards(layer) {
+function drawHazards(layer) { atHeads(() => levelArt(layer)); }
+function levelArt(layer) {
   if (!isMini() || !G.mini) return;
   for (const h of G.hz) if (HZ[h.k].draw) HZ[h.k].draw(h, layer);
   if (G.mini.draw) G.mini.draw(layer);
@@ -12865,15 +12866,17 @@ MINIS.push({
         // a boxy body and head
         const n = P.neck, pe = P.pelvis, h = P.head, ang = Math.atan2(pe.y - n.y, pe.x - n.x) - Math.PI / 2;
         ctx.save(); ctx.translate((n.x + pe.x) / 2, (n.y + pe.y) / 2); ctx.rotate(ang);
-        xd_box(-13 * s, -18 * s, 26 * s, 36 * s, '#c9ccd6', 5); ctx.fillStyle = col; roundRect(-8 * s, -10 * s, 16 * s, 12 * s, 3); ctx.fill(); circle(-6 * s, 10 * s, 2, INK); circle(6 * s, 10 * s, 2, INK);
+        xd_box(-13 * s, -18 * s, 26 * s, 36 * s, orangeOn() ? '#f0a851' : '#c9ccd6', 5); ctx.fillStyle = col; roundRect(-8 * s, -10 * s, 16 * s, 12 * s, 3); ctx.fill(); circle(-6 * s, 10 * s, 2, INK); circle(6 * s, 10 * s, 2, INK);
         ctx.restore();
         const ha = Math.atan2(h.y - n.y, h.x - n.x) + Math.PI / 2, look = r.face > 0 ? 1 : -1;
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(ha); ctx.scale(s, s);
         xd_line(0, -16, 0, -28, '#8f8ca8', 2); xd_dot(0, -30, 4, r.mega ? '#ff3b3b' : '#ffd23f');
-        xd_box(-17, -16, 34, 30, '#e6e4f5', 7); ctx.fillStyle = INK; roundRect(-13, -8, 26, 12, 5); ctx.fill();
+        if (orangeOn()) roboCat();
+        xd_box(-17, -16, 34, 30, orangeOn() ? '#f0a851' : '#e6e4f5', 7); ctx.fillStyle = INK; roundRect(-13, -8, 26, 12, 5); ctx.fill();
         const eye = r.lost ? '#8f8ca8' : r.mega ? '#ff3b3b' : '#5fe8ff';
         circle(-6 + look * 2, -2, 3.5, eye); circle(6 + look * 2, -2, 3.5, eye);
         ctx.fillStyle = col; ctx.fillRect(-10, 8, 20, 3);
+        if (orangeOn()) { ctx.fillStyle = '#bf6526'; for (const x of [-7, -1, 5]) ctx.fillRect(x, -14, 3, 5); ctx.fillStyle = '#f9b9a6'; ctx.fillRect(look * 3 - 2, 5, 4, 3); ctx.fillStyle = INK; for (const d of [-1, 1]) for (const y of [5, 9]) ctx.fillRect(d > 0 ? 15 : -23, y, 8, 1.5); }
         ctx.restore();
         ctx.globalAlpha = 1;
       }
@@ -18092,7 +18095,6 @@ const OF_ADD = {
   monkey: [[11, 1, 'o..o'], [10, 2, 'otoo.oto'], [9, 3, 'otttototto'], [10, 4, 'ottttttto'], [1, 14, 'o'], [0, 16, 'oo'], [1, 18, 'o'], [7, 1, '--']],
   fat: [[8, 17, 'pp'], [7, 18, 'ppp']],
 };
-const OF_PUFF = { x: 1.14, y: 1 };
 function of_head(kind, name) {
   const id = 'h|' + kind + name; let q = of_keep.get(id); if (q) return q;
   let b = of_pic[name]; const h = OF_HEADS[name], add = name === 'front' ? kind === 'monkey' ? OF_ADD.monkey : null : OF_ADD[kind];
@@ -18409,9 +18411,9 @@ function of_anim(r) {
   let a = r.cat;
   const v = vel(pl), want = r.face > 0 ? 1 : r.face < 0 ? -1 : r.team ? -1 : 1;
   if (!a || G.t < a.t || G.t - a.t > .5) {
-    a = r.cat = { t: G.t, f: 'stand', dir: want, flipT: -9, ang: 0, qa: 0, vx: v.x, vy: v.y, g: r.touch ? 1 : 0, ph: r.id * .37 % 1, idle: 0, since: 0, st: '', stT: G.t, tl: 0, w: 0, hitT: -9, hitN: 0, pT: -9, pn: 0, lp: 0, lf: 0, landT: -9, landV: 0, air: 0, ta: 150, tav: 0, tb: 1, x: pl.x, low: null, bits: [], blink: G.t + 1 + r.id % 3, sl: false };
+    a = r.cat = { t: G.t, f: 'stand', dir: want, flipT: -9, ang: 0, qa: 0, vx: v.x, vy: v.y, g: r.touch ? 1 : 0, ph: r.id * .37 % 1, idle: 0, st: '', stT: -9, tl: 0, w: 0, hitT: -9, hitN: 0, pT: -9, pn: 0, lp: 0, lf: 0, landT: -9, landV: 0, air: 0, ta: 150, tav: 0, tb: 1, x: pl.x, low: null, bits: [], blink: G.t + 1 + r.id % 3, sl: false };
   }
-  const dt = Math.min(.05, G.t - a.t); a.t = G.t;
+  const dt = a.dt = Math.min(.05, G.t - a.t); a.t = G.t;
   const lag = k => 1 - Math.exp(-dt * k);
   a.vx += (v.x - a.vx) * lag(22); a.vy += (v.y - a.vy) * lag(30);
   // turning round: a very quick squeeze, and never twice in a blink
@@ -18432,7 +18434,8 @@ function of_anim(r) {
   a.g = clamp(a.g + (touch && !off ? dt / .06 : -dt / .13), 0, 1);
 
   const S = { f: 'stand', ang: 0, hd: 'calm', lv: .4, keep: .05, g: a.g, dy: 0 }, since = G.t - a.stT, tp = G.t - a.pT, th = G.t - a.hitT, cyc = (n, fps) => Math.floor((G.t + r.id * .13) * fps) % n;
-  const big = r.kind === 'big', walkK = Math.sqrt(T);
+  const walkK = Math.sqrt(T);
+  a.car = r.seat || (!r.lost && !r.kin && isMini() && G.mini && G.mini.id === 'xc_bumper'); // sitting in something
   let st;
   if (r.lost) {
     // knocked out: tumble while flying, flat on the back once down
@@ -18443,9 +18446,9 @@ function of_anim(r) {
     else { st = 'ko'; a.roll = (a.roll || 0) + dt * clamp(7 + Math.abs(a.w) / 90, 7, 15); S.f = 'ko' + Math.floor(a.roll) % 4; S.g = 0; }
     S.hd = 'dizzy';
   } else if (r.kin) {
-    st = 'hang'; S.f = 'hang' + (G.t % 3.4 > 3.2 ? 2 : [0, 1, 3, 1][Math.floor(G.t * 3.2 + r.id) % 4]); S.ang = clamp(-a.vx * dir * .09, -16, 16); S.hd = 'calm';
-  } else if (r.seat) {
-    st = 'drive'; const dv = r.seat.V ? 1 : 0; S.f = 'drive' + (Math.abs(vx) > 60 ? [0, 1, 0, 2][cyc(4, 5)] : 0); S.ang = tilt; S.g = 0; S.hd = sp > 700 ? 'shock' : dv && sp > 260 ? 'laugh' : 'calm'; S.lv = .6;
+    st = 'hang'; S.f = 'hang' + (G.t % 3.4 > 3.2 ? 2 : [0, 1, 3, 1][Math.floor(G.t * 3.2 + r.id) % 4]); S.ang = clamp(-a.vx * dir * .09, -16, 16); S.keep = 0;
+  } else if (r.seat || (a.car && tp > .27 && th > .3)) {
+    st = 'drive'; const dv = r.seat && r.seat.V ? 1 : 0; S.f = 'drive' + (Math.abs(vx) > 60 ? [0, 1, 0, 2][cyc(4, 5)] : 0); S.ang = r.seat ? tilt : 0; S.g = 0; S.hd = sp > 700 ? 'shock' : dv && sp > 260 ? 'laugh' : 'calm'; S.lv = .6;
   } else if (r.onLadder || (!touch && G.t - (r.wallT || -9) < .12)) {
     st = 'climb'; if (!r.onLadder && r.wallDir) a.dir = -r.wallDir; a.cl = (a.cl || 0) + dt * (r.onLadder ? 9 : 4); S.f = 'climb' + Math.floor(a.cl) % 4; S.ang = -20; S.g = 0;
   } else if (tp < .27 && !(r.weapon && (r.weapon.k === 'blower' || r.weapon.k === 'launcher'))) {
@@ -18469,7 +18472,6 @@ function of_anim(r) {
   } else {
     // on his feet
     const tL = G.t - a.landT, lying = Math.abs(tilt) > 62 && a.on < 1.2, moving = r.walk || Math.abs(vx) > (a.st === 'walk' || a.st === 'run' ? 34 : 55), run = Math.abs(vx) > (a.st === 'run' ? 150 : 195) * walkK;
-    const deep = r.pl_bed || 0;
     if (lying) { st = 'tumble'; S.f = 'curl'; S.ang = tilt * .8; S.hd = 'shock'; S.lv = 1; }
     else if (tL < (a.landV > 1500 ? .26 : .1)) { st = 'land'; S.f = a.landV > 700 ? 'splat' : 'land'; S.hd = a.landV > 1500 ? 'grr' : 'calm'; S.keep = 0; }
     else if (vy < -130 && a.on < 1) { st = 'push'; S.f = 'spring'; S.ang = -12; S.hd = 'happy'; }
@@ -18540,7 +18542,6 @@ function of_prints(r, a, y) {
 
 // ---- 5. drawing ----
 // canvases for a picture: its colors for one team, or its outline
-const of_pal = { key: '', arcade: null };
 function of_canvas(p, key, paint) {
   let c = p.cv[key]; if (c) return c;
   c = document.createElement('canvas'); const g = paint(p); c.width = g.w; c.height = g.h; c.ox = g.ox; c.oy = g.oy;
@@ -18587,10 +18588,10 @@ function of_draw(r) {
   // where he goes: on his feet the paws meet the surface, in the air his middle follows the ragdoll's
   const g = a.gy, shift = B.up ? 2 : 7, low = a.low, cy0 = pl.y * .55 + nk.y * .45;
   let X = pl.x - dir * shift * K.sc * g, Y = cy0 + (low - (B.feet - B.c[1]) * sc * u - cy0) * g - a.dy;
-  if (r.kin) { const [gx, gy] = of_turn((B.grab[0] - B.c[0]) * sc, (B.grab[1] - B.c[1]) * sc, qa); X = (P.hL.x + P.hR.x) / 2 - dir * gx * u; Y = P.hL.y - gy * u - 2; }
-  else if (r.seat) { X = pl.x; Y = pl.y + 14 * r.s - (B.feet - B.c[1]) * sc * u; }
+  if (r.kin && B.grab) { const [gx, gy] = of_turn((B.grab[0] - B.c[0]) * sc, (B.grab[1] - B.c[1]) * sc, qa); X = (P.hL.x + P.hR.x) / 2 - dir * gx * u; Y = P.hL.y - gy * u - 2; }
+  else if (a.car) { X = pl.x; Y = pl.y + 14 * r.s - (B.feet - B.c[1]) * sc * u; }
   // never through the floor he is over
-  const bottom = Y + (cat.h - cat.oy) * u; if (!r.seat && bottom > low + 2) Y -= bottom - low - 2;
+  const bottom = Y + (cat.h - cat.oy) * u; if (!a.car && bottom > low + 2) Y -= bottom - low - 2;
   const sx = Math.round(M.a * X + M.c * Y + M.e), sy = Math.round(M.b * X + M.d * Y + M.f);
   // squash and stretch, from the paws up
   const sqt = G.t - (r.sqT ?? -9); let qx = 1, qy = 1;
@@ -18600,7 +18601,6 @@ function of_draw(r) {
   ctx.save();
   const alpha = r.lost ? Math.max(.25, 1 - Math.max(0, r.lostT - 1.2) / 1) : 1;
   ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
-  const layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy);
   const at = p => { const [x, y] = of_turn((p[0] - B.c[0]) * sc, (p[1] - B.c[1]) * sc, qa); return [Math.round(x), Math.round(y)]; };
   // speed lines behind a fast cat, claws first
   if (!r.kin && !r.lost && Math.hypot(a.vx, a.vy) > 650 && !r.seat) of_streaks(r, a, X, Y, M, n, K.sc * q, col);
@@ -18627,10 +18627,14 @@ function of_draw(r) {
 
   // the outline: team color round everything, ink round the crowd, white when he is hit
   const ring = flash ? '#ffffff' : team ? col : INK, wd = team || flash ? Math.max(1, Math.round(2 * q)) : 1;
+  let layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy), out = null;
+  // fading out: put him together first, so his insides do not show through
+  if (alpha < 1) { out = of_bx2 || (of_bx2 = document.createElement('canvas').getContext('2d')); out.canvas.width = out.canvas.height = 360; layer = (c, dx, dy) => out.drawImage(c, 180 + dx - c.ox, 180 + dy - c.oy); }
   for (const [p, x, y] of L) if (p !== (wp && wp[0])) layer(of_line(p, ring, wd), x, y);
   if (wp) layer(of_line(wp[0], INK, 1), wp[1], wp[2]);
   for (const [p, x, y] of L) layer(of_fill(p, col, arcade), x, y);
   if (flash) { ctx.globalAlpha = alpha * .5; layer(of_white(cat), 0, 0); ctx.globalAlpha = alpha; }
+  if (out) { ctx.drawImage(out.canvas, -180, -180); layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy); }
   // the claws
   const tp = G.t - a.pT, sw = r.weapon && WEAPONS[r.weapon.k];
   if (tp < .2 && !r.lost && !(sw && (sw.blast || sw.magic || r.weapon.k === 'blower' || r.weapon.k === 'launcher'))) {
@@ -18639,7 +18643,7 @@ function of_draw(r) {
     layer(of_fill(pic, col, 0), Math.round(pw[0] * .55 + 4 * K.sc * q), pw[1] + Math.round(3 * q));
     if (mg) { const gl = of_glove(); const p = of_part(gl[0], gl[1], 0, Math.round(K.sc * q * 10) / 10); layer(of_line(p, ring, wd), pw[0] + 2, pw[1]); layer(of_fill(p, col, 0), pw[0] + 2, pw[1]); }
   }
-  if (r.kin) { const p = of_part(...of_bit('claw'), 0, q), [x, y] = at(B.grab); layer(of_fill(p, col, 0), x, y - Math.round(2 * q)); }
+  if (r.kin && B.grab) { const p = of_part(...of_bit('claw'), 0, q), [x, y] = at(B.grab); layer(of_fill(p, col, 0), x, y - Math.round(2 * q)); }
   // stars round a knocked-out head
   if (r.lost && a.ko) for (let i = 0; i < 3; i++) { const t = G.t * 5 + i * 2.1, p = of_part(...of_bit('star'), 0, q); layer(of_fill(p, col, 0), H[0] + Math.round(Math.cos(t) * 15 * hs), H[1] - Math.round((14 - Math.sin(t) * 4) * hs)); }
   // loose fur and paw prints fly on their own
@@ -18647,9 +18651,12 @@ function of_draw(r) {
   ctx.restore();
   // where the head ended up, for name tags, bubbles and anything a level puts on it
   let top = -cat.oy; for (const [p, , y, f] of L) if (f && p !== (wp && wp[0])) top = Math.min(top, y - p.oy);
-  a.hx = (sx + dir * H[0] * n * qx - M.e) / M.a; a.hy = (sy + H[1] * n - M.f) / M.d; a.top = (sy + top * n - M.f) / M.d; a.ha = ha * dir; a.hs = hs * u; a.seen = G.t;
+  a.hx = (sx + dir * H[0] * n * qx - M.e) / M.a; a.hy = (sy + H[1] * n - M.f) / M.d; a.top = (sy + top * n - M.f) / M.d; 
+  const mo = headAt(9, 8); a.mx = (sx + dir * mo[0] * n * qx - M.e) / M.a; a.my = (sy + mo[1] * n - M.f) / M.d;
+  const e = a.tx == null ? 1 : 1 - Math.exp(-a.dt * 16); a.tx = (a.tx || 0) * (1 - e) + (a.hx - pl.x) * e; a.ty = (a.ty || 0) * (1 - e) + (a.top - pl.y) * e;
   if (r.active && !r.lost && playing()) of_arrow(r, a, M, n, q, col);
 }
+let of_bx2 = null;
 const touchy = r => r.touch || r.kin || r.seat;
 function of_glove() {
   return ['glove', of_vec('glove', 30, 26, 12, 13, c => { c.lineWidth = 1.6; c.strokeStyle = INK; c.fillStyle = '#dc4a41'; c.beginPath(); c.ellipse(3, -1, 11, 9.5, 0, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.ellipse(-1, -8, 4.5, 3.4, -.5, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; roundRect(-11, -5, 6, 11, 2); c.fill(); c.stroke(); c.fillStyle = '#f9b9a6'; c.fillRect(5, -6, 5, 2.4); })];
@@ -18704,10 +18711,28 @@ function drawHat(hat, look, col) {
   const p = of_part(g[0], g[1], of_wrap(Math.round(Math.atan2(M.b, M.a) / OF_D / 15) * 15), Math.round(clamp(k / base, .5, 2) * q * 10) / 10), c = of_fill(p, col, skin() === 'arcade');
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.setTransform(n, 0, 0, n, Math.round(M.e), Math.round(M.f)); ctx.drawImage(c, -c.ox, -c.oy); ctx.restore();
 }
+// the top of a fighter's head, hat included, for name tags and speech bubbles (k: how far up that is on a stick fighter)
+function headTop(r, k = 30) {
+  const a = r.cat, p = r.p; if (orangeOn() && of_ok && a && a.tx != null && !r.xd_limb) return { x: p.pelvis.x + a.tx, y: p.pelvis.y + a.ty };
+  return { x: p.head.x, y: p.head.y - k * r.s };
+}
+// while a level draws its crowns, bombs and arrows, every head it looks up is the cat's head, and what a hand holds (a rope,
+// a fishing rod, a torch) is in his teeth
+function atHeads(fn) {
+  if (!orangeOn() || !of_ok) { fn(); return; }
+  const was = [];
+  for (const r of rags) { const a = r.cat, P = r.p; if (!a || a.hx == null || r.xd_limb) continue;
+    a.sub = a.sub || { head: {}, hL: {}, hR: {} };
+    for (const j in a.sub) { const h = P[j], x = j === 'head' ? a.hx : a.mx, y = j === 'head' ? a.hy : a.my; was.push([P, j, h]); P[j] = Object.assign(a.sub[j], h, { x, y, px: x - h.x + h.px, py: y - h.y + h.py }); }
+  }
+  try { fn(); } finally { for (const [P, j, h] of was) P[j] = h; }
+}
+// Robot Rumble: he is a robot there, but still him (tin ears)
+function roboCat() { for (const d of [-1, 1]) { ctx.fillStyle = INK; tri(d * 19, -8, d * 17, -31, d * 1, -15); ctx.fillStyle = '#f0a851'; tri(d * 16, -11, d * 15, -26, d * 4, -14); ctx.fillStyle = '#f9b9a6'; tri(d * 14, -13, d * 13.5, -21, d * 7, -14); } }
 // ===== END ORANGE FIGHTERS =====
 // 4 Players: a small name tag over each player's fighter ("Red 1", "Blue 2")
 function drawTag(r) {
-  const h = r.p.head, txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = r.tagY ?? h.y - 30 * r.s - 16;
+  const h = headTop(r), txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = r.tagY ?? h.y - 16;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const fs = labelPx(14 * FDK); ctx.font = fs + 'px ' + FD;
   const w = ctx.measureText(txt).width + 14, hh = Math.max(20, fs + 8);
@@ -18720,8 +18745,8 @@ function drawTag(r) {
 function layoutTags() {
   const list = rags.filter(tagShown).sort((a, b) => b.p.head.y - a.p.head.y), done = [];
   for (const r of list) {
-    const h = r.p.head, w = r.tagW || 80, hh = r.tagH || 24;
-    let y = h.y - 30 * r.s - 16;
+    const h = headTop(r), w = r.tagW || 80, hh = r.tagH || 24;
+    let y = h.y - 16;
     for (let n = 0; n < 4; n++) {
       const hit = done.find(q => Math.abs(q.x - h.x) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + hh) / 2);
       if (!hit) break;
@@ -19159,8 +19184,8 @@ function drawFx() {
   if (G.four) for (const r of rags) if (tagShown(r)) placed.push(tagBox(r));
   ctx.font = '800 13px Nunito, ui-rounded, sans-serif';
   const bubbles = fx.says.map(b => {
-    const r = b.r, hx = r.p.head.x;
-    let hy = r.p.head.y - 28 * r.s * (G.bigHead && !r.kin ? 1.9 : 1) - 18;
+    const r = b.r, ht = headTop(r, 28 * (G.bigHead && !r.kin ? 1.9 : 1)), hx = ht.x;
+    let hy = ht.y - 18;
     if (tagShown(r) && r.tagY != null) hy = Math.min(hy, r.tagY - (r.tagH || 24) / 2 - 24);
     // the bubble is sized from the text exactly as it will be drawn (same font, same pixel unit on the 8-Bit skin)
     const m = ctx.measureText(b.text), th = Math.max(13, (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0));
@@ -19257,7 +19282,7 @@ function bannerBoxes() {
 }
 function tagShown(r) { return G.four && r.team < 2 && r.pl != null && !r.lost && (r.active || r.kin); }
 function tagBox(r) {
-  const h = r.p.head, y = r.tagY ?? h.y - 30 * r.s - 16, w = (r.tagW || 92) / 2, hh = (r.tagH || 24) / 2;
+  const h = headTop(r), y = r.tagY ?? h.y - 16, w = (r.tagW || 92) / 2, hh = (r.tagH || 24) / 2;
   return { x0: h.x - w, x1: h.x + w, y0: y - hh, y1: y + hh };
 }
 function drawPaused() {
