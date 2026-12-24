@@ -21308,7 +21308,8 @@ function start(data) {
   buildIcons();
   applySkin();
   renderLooks();
-  new ResizeObserver(() => { resize(); if (isO() && OW.w) draw(); }).observe($('#stage')); // no empty frame when the stage changes size
+  // Orange resizes at the start of the next frame and draws at once, so there is never an empty one
+  new ResizeObserver(() => { if (isO() && OW.w) requestAnimationFrame(() => { resize(); draw(); }); else resize(); }).observe($('#stage'));
   bindMenu();
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
