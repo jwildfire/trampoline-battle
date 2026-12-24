@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-climb 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 1.png",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 2.png",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 3.png",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 4.png",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 5.png",
+   "frame": {
+    "x": 700,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 6.png",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-climb 7.png",
+   "frame": {
+    "x": 980,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 140,
+    "h": 180
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-climb.png",
+  "size": {
+   "w": 1120,
+   "h": 180
+  },
+  "frameTags": [
+   {
+    "name": "orange-climb",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 9,
+       "y": 178,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

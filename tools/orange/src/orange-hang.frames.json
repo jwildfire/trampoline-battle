@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-hang 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 1.png",
+   "frame": {
+    "x": 142,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 2.png",
+   "frame": {
+    "x": 284,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 3.png",
+   "frame": {
+    "x": 426,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 4.png",
+   "frame": {
+    "x": 568,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 5.png",
+   "frame": {
+    "x": 710,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 6.png",
+   "frame": {
+    "x": 852,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  },
+  {
+   "filename": "orange-hang 7.png",
+   "frame": {
+    "x": 994,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 142,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 142,
+    "h": 145
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "orange-hang.png",
+  "size": {
+   "w": 1136,
+   "h": 145
+  },
+  "frameTags": [
+   {
+    "name": "orange-hang",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 36,
+       "y": 144,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
