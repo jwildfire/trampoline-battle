@@ -19108,8 +19108,7 @@ function oBuried(d, n) {
 function oRoad() {
   const T = G.track, cam = G.cam, zk = OW.k * cam.z, g0 = level.ground || ['#5cbf4a', '#3f9a33'], d = level.deco || 'farm', M = oCTM(), key = `soil${g0[0]}|${level.edge}|${d}|${G0id() === 'zb_cookie'}`, W1 = OSOIL.w, art = oKeep(key, () => oSoilArt(d, g0[0], level.edge)), Z = art.height, w = OW.w, h = OW.h, B = 40, NO = 1e6;
   const L = cam.x - (OW.ox + 80) / zk, R = cam.x + (w - OW.ox + 80) / zk, ex = Math.round(M.e);
-  // the whole ground is copied pixel by pixel into one picture: hills would take hundreds of thin slices, which some browsers draw slowly
-  let S = oRoad.pic; if (!S || S.w !== w || S.h !== h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.exact = true; const i = new ImageData(w, h); S = oRoad.pic = { w, h, c, i, d: new Uint32Array(i.data.buffer), x: c.getContext('2d'), y: new Int32Array(w + B * 2), s: new Int32Array(w) }; }
+  const S = oPic('road');
   const Y = S.y.fill(NO), D = S.d, A = art.px, K0 = OQ.K[0], deep = A[(Z - 1) * W1 + 3]; // Y: the road's height at every column of the window and a bit beyond
   for (const ln of T.lines) {
     const n = ln.length; if (!n || ln[n - 1][0] < L || ln[0][0] > R) continue;
@@ -19128,10 +19127,7 @@ function oRoad() {
   }
   // a dark edge where the ground stops
   for (let x = 0; x < w; x++) { const y = Y[x + B]; if (y < h && ((x > 0 && Y[x + B - 1] === NO) || (x < w - 1 && Y[x + B + 1] === NO))) for (let v = Math.max(hi, y - 1); v < h; v++) D[v * w + x] = K0; }
-  S.x.putImageData(S.i, 0, 0, 0, hi, w, h - hi);
-  vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0);
-  if (oStraight(0, hi, w, h - hi)) mainCtx.drawImage(S.c, 0, hi, w, h - hi, 0, hi, w, h - hi); else vx.drawImage(S.c, 0, hi, w, h - hi, 0, hi, w, h - hi);
-  vx.restore();
+  vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0); S.put(hi); vx.restore();
 }
 
 // ---- climbs ---- the town sinks away below, clouds drift past, and up high the stars come out
@@ -19409,6 +19405,13 @@ function oRail() {
     }
   });
 }
+// a window-sized picture to fill pixel by pixel, one per name. Anything made of many thin slices goes through it, since some
+// browsers draw slices slowly. d: its pixels, row by row. put(y): show it from row y down
+function oPic(name) {
+  let S = oPic[name]; const w = OW.w, h = OW.h; if (S && S.w === w && S.h === h) return S;
+  const c = document.createElement('canvas'), x = c.getContext('2d'), i = new ImageData(c.width = w, c.height = h); c.exact = true;
+  return oPic[name] = { w, h, d: new Uint32Array(i.data.buffer), y: new Int32Array(w + 80), s: new Int32Array(w), put(y, l = 0) { x.putImageData(i, 0, 0, l, y, w - l, h - y); ctx.drawImage(c, l, y, w - l, h - y, l, y, w - l, h - y); } };
+}
 // lava, water (sea = 1) or milk (2) that climbs the screen, from x0 or the window's edge on. y: the surface, in game units
 function oRise(y, sea, x0) {
   oPx((X, Y, z) => {
@@ -19420,19 +19423,20 @@ function oRise(y, sea, x0) {
         P.s(i, j, sea === 2 ? (j === 0 ? OQ.S[3] : j < 3 ? OQ.S[5] : n > .8 && j > 5 ? OQ.K[8] : n < .17 + deep * .3 && j > 5 ? B[6] : (i * 7 + j * 13) % 611 === 0 ? OQ.K[5] : OQ.S[5]) : sea ? (j < 2 ? B[6] : j < 4 ? B[5] : n - deep > .62 ? B[4] : n < .3 + deep ? B[2] : B[3])
           : j === 0 ? OQ.K[0] : j === 1 ? Yl[3] : j < 4 ? Yl[2] : j < 6 ? R[3] : OMOLT[clamp(Math.floor(oHeat(i, j, w) + .3 + (OB4[(j & 3) * 4 + (i & 3)] - .5) * .7), 0, 8)]);
       }
-      return P.out();
+      const c = P.out(); c.px = P.d; return c;
     });
-    const X0 = x0 == null ? 0 : Math.max(0, X(x0)); if (sea && sea !== 2 && x0 == null) ctx.globalAlpha = .85;
+    const X0 = x0 == null ? 0 : Math.max(0, X(x0)), H = OW.h, W1 = OW.w, S = oPic('rise'), D = S.d, A = art.px, a = S.s, y0 = Math.max(0, top - 18); if (y0 >= H || X0 >= W1) return;
     // the surface rolls in whole-pixel steps
-    const at = x => Math.round((Math.sin(x / 38 + G.t * 2.4) + Math.sin(x / 17 - G.t * 1.7) * .4) * 3);
-    for (let x = X0, a = at(X0); x < OW.w;) { let e = x + 1, b = a; while (e < OW.w && (b = at(e)) === a) e++; ctx.drawImage(art, x - still, 0, e - x, h, x, top + a, e - x, h); x = e; a = b; }
-    ctx.globalAlpha = 1;
+    for (let x = X0; x < W1; x++) a[x] = top + Math.round((Math.sin(x / 38 + G.t * 2.4) + Math.sin(x / 17 - G.t * 1.7) * .4) * 3);
+    for (let y = y0; y < H; y++) for (let x = X0, o = y * W1 + X0; x < W1; x++, o++) { const q = y - a[x]; D[o] = q < 0 ? 0 : A[(q < h ? q : q - (h >> 1)) * w + x - still]; }
+    const dot = (c, x, y, n, m) => { for (let j = Math.max(y0, y); j < Math.min(H, y + m); j++) for (let i = Math.max(X0, x); i < Math.min(W1, x + n); i++) D[j * W1 + i] = c; };
     if (sea !== 2) for (let i = 0; i < 22; i++) {
-      const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = X0 + Math.round(oH(i, Math.floor(q)) * (OW.w - X0)), r = Math.round(1 + f * 4), yy = top + at(x) + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
-      if (sea) oF(OP.B[5], x, yy, 2 + (i & 3), 1);
-      else if (f < .7) { oF(OP.Y[2], x - r, yy - r, r * 2, r + 1); oF(OP.Y[3], x - r + 1, yy - r, 1, 1); }
-      else for (const [dx, dy] of [[-r - 2, -r - 2], [r + 1, -r - 3], [0, -r - 5]]) oF(OP.Y[2], x + dx, yy + dy - Math.round((f - .7) * 10), 1, 1);
+      const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = X0 + Math.round(oH(i, Math.floor(q)) * (OW.w - X0)), r = Math.round(1 + f * 4), yy = a[Math.min(x, W1 - 1)] + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
+      if (sea) dot(B[5], x, yy, 2 + (i & 3), 1);
+      else if (f < .7) { dot(Yl[2], x - r, yy - r, r * 2, r + 1); dot(Yl[3], x - r + 1, yy - r, 1, 1); }
+      else for (const [dx, dy] of [[-r - 2, -r - 2], [r + 1, -r - 3], [0, -r - 5]]) dot(Yl[2], x + dx, yy + dy - Math.round((f - .7) * 10), 1, 1);
     }
+    if (sea && sea !== 2 && x0 == null) ctx.globalAlpha = .85; S.put(y0, X0); ctx.globalAlpha = 1;
   });
 }
 // a twister, painted fresh every frame. Places and half widths in game units, top to bottom.
