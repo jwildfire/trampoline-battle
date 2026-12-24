@@ -19406,11 +19406,11 @@ function oRail() {
   });
 }
 // a window-sized picture to fill pixel by pixel, one per name. Anything made of many thin slices goes through it, since some
-// browsers draw slices slowly. d: its pixels, row by row. put(y): show it from row y down
+// browsers draw slices slowly. d: its pixels, row by row. put(y, l, b): show rows y to b, from column l on
 function oPic(name) {
   let S = oPic[name]; const w = OW.w, h = OW.h; if (S && S.w === w && S.h === h) return S;
   const c = document.createElement('canvas'), x = c.getContext('2d'), i = new ImageData(c.width = w, c.height = h); c.exact = true;
-  return oPic[name] = { w, h, d: new Uint32Array(i.data.buffer), y: new Int32Array(w + 80), s: new Int32Array(w), put(y, l = 0) { x.putImageData(i, 0, 0, l, y, w - l, h - y); ctx.drawImage(c, l, y, w - l, h - y, l, y, w - l, h - y); } };
+  return oPic[name] = { w, h, d: new Uint32Array(i.data.buffer), y: new Int32Array(w + 80), s: new Int32Array(w), put(y, l = 0, b = h) { x.putImageData(i, 0, 0, l, y, w - l, b - y); ctx.drawImage(c, l, y, w - l, b - y, l, y, w - l, b - y); } };
 }
 // lava, water (sea = 1) or milk (2) that climbs the screen, from x0 or the window's edge on. y: the surface, in game units
 function oRise(y, sea, x0) {
@@ -19426,17 +19426,18 @@ function oRise(y, sea, x0) {
       const c = P.out(); c.px = P.d; return c;
     });
     const X0 = x0 == null ? 0 : Math.max(0, X(x0)), H = OW.h, W1 = OW.w, S = oPic('rise'), D = S.d, A = art.px, a = S.s, y0 = Math.max(0, top - 18); if (y0 >= H || X0 >= W1) return;
-    // the surface rolls in whole-pixel steps
+    // the surface rolls in whole-pixel steps, less and less further down; from row y1 on it is one still piece
+    const y1 = clamp(top + 32, 0, H);
     for (let x = X0; x < W1; x++) a[x] = top + Math.round((Math.sin(x / 38 + G.t * 2.4) + Math.sin(x / 17 - G.t * 1.7) * .4) * 3);
-    for (let y = y0; y < H; y++) for (let x = X0, o = y * W1 + X0; x < W1; x++, o++) { const q = y - a[x]; D[o] = q < 0 ? 0 : A[(q < h ? q : q - (h >> 1)) * w + x - still]; }
-    const dot = (c, x, y, n, m) => { for (let j = Math.max(y0, y); j < Math.min(H, y + m); j++) for (let i = Math.max(X0, x); i < Math.min(W1, x + n); i++) D[j * W1 + i] = c; };
+    for (let y = y0; y < y1; y++) for (let x = X0, o = y * W1 + X0; x < W1; x++, o++) { const q = y - a[x]; D[o] = q < 0 ? 0 : A[(q > 27 ? y - top : Math.round(q + (a[x] - top) * q / 28)) * w + x - still]; }
+    const dot = (c, x, y, n, m) => { for (let j = Math.max(y0, y); j < Math.min(y1, y + m); j++) for (let i = Math.max(X0, x); i < Math.min(W1, x + n); i++) D[j * W1 + i] = c; };
     if (sea !== 2) for (let i = 0; i < 22; i++) {
       const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = X0 + Math.round(oH(i, Math.floor(q)) * (OW.w - X0)), r = Math.round(1 + f * 4), yy = a[Math.min(x, W1 - 1)] + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
       if (sea) dot(B[5], x, yy, 2 + (i & 3), 1);
       else if (f < .7) { dot(Yl[2], x - r, yy - r, r * 2, r + 1); dot(Yl[3], x - r + 1, yy - r, 1, 1); }
       else for (const [dx, dy] of [[-r - 2, -r - 2], [r + 1, -r - 3], [0, -r - 5]]) dot(Yl[2], x + dx, yy + dy - Math.round((f - .7) * 10), 1, 1);
     }
-    if (sea && sea !== 2 && x0 == null) ctx.globalAlpha = .85; S.put(y0, X0); ctx.globalAlpha = 1;
+    if (sea && sea !== 2 && x0 == null) ctx.globalAlpha = .85; if (y1 > y0) S.put(y0, X0, y1); if (y1 < H) { const n = H - y1; ctx.drawImage(art, X0 - still, Math.min(y1 - top, h - n), W1 - X0, n, X0, y1, W1 - X0, n); } ctx.globalAlpha = 1;
   });
 }
 // a twister, painted fresh every frame. Places and half widths in game units, top to bottom.
