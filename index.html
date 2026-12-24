@@ -18604,6 +18604,7 @@ function of_draw(r) {
   let X = pl.x - dir * shift * K.sc * g, Y = cy0 + (low - (B.feet - B.c[1]) * sc * u - cy0) * g - a.dy;
   if (r.kin && B.grab) { const [gx, gy] = of_turn((B.grab[0] - B.c[0]) * sc, (B.grab[1] - B.c[1]) * sc, qa); X = (P.hL.x + P.hR.x) / 2 - dir * gx * u; Y = P.hL.y - gy * u - 2; }
   else if (a.car) { X = pl.x; Y = pl.y + 14 * r.s - (B.feet - B.c[1]) * sc * u; }
+  else if (a.st === 'climb') X -= dir * 13 * r.s; // paws on the rungs
   // never through the floor he is over
   const bottom = Y + (cat.h - cat.oy) * u; if (!a.car && bottom > low + 2) Y -= bottom - low - 2;
   const sx = Math.round(M.a * X + M.c * Y + M.e); let sy = Math.round(M.b * X + M.d * Y + M.f);
