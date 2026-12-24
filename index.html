@@ -17475,7 +17475,7 @@ function drawSprite(c, name, frame, size) {
 const ICONS = {};
 function buildIcons() {
   for (const name in SPR) {
-    if (skin() === 'orange') { ICONS[name] = oIcon(name); continue; }
+    if (skin() === 'orange') { ICONS[name] = oIcons[name] || (oIcons[name] = oIcon(name)); continue; }
     const c = document.createElement('canvas');
     if (itemStyle() === 'sticker') {
       c.width = c.height = 96;
@@ -17697,7 +17697,7 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   // 8-bit draws three game units to a pixel
   pr = skin() === 'arcade' ? 1 / (3 * scale) : dpr;
-  if (skin() === 'orange') { oTitleView(vw, vh); oResize(vw, vh); return; }
+  if (skin() === 'orange') { Object.assign(OW, { vw, vh, sw: st.width, sh: st.height }); oTitleView(vw, vh); oResize(vw, vh); return; }
   cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
   cv.width = Math.round(vw * pr); cv.height = Math.round(vh * pr);
   offA.width = offB.width = cv.width; offA.height = offB.height = cv.height;
@@ -17919,7 +17919,7 @@ function oResize(vw, vh) {
 // painting everything again takes a while: as long as the window keeps changing, the old picture is stretched to fit
 let oSettle = 0;
 function oResizing() {
-  oUnit(innerWidth, innerHeight); cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   clearTimeout(oSettle); oSettle = setTimeout(() => { if (isO()) { resize(); draw(); } }, 150);
 }
 
@@ -19853,6 +19853,7 @@ function oPageIcons() {
   for (const [k, g] of Object.entries(OKIND)) { const [u, w, h] = oGridURL(g, OICOL); st.setProperty('--k-' + k, `url(${u})`); st.setProperty(`--k-${k}-s`, `calc(var(--u) * ${w}) calc(var(--u) * ${h})`); }
 }
 // item icons for the page: the same pixels the items have in the game, always on a 22 x 18 grid
+const oIcons = {}; // made once: a new set every round took longer than the scene
 function oIcon(name) {
   if (!oLUT) oMakeLUT();
   const g = SPRITES[name][0], w0 = Math.max(...g.map(r => r.length)), e = oBake(name, 0, 1, 1, 0, false), c = document.createElement('canvas'); c.width = 22; c.height = 18;
@@ -19870,7 +19871,9 @@ function oFighter(r) {
 const oHud = $('#hud');
 function drawOrange() {
   if (!oLUT) oMakeLUT();
-  if (oTitle() !== OW.title) resize();
+  // a taller scoreboard leaves less room: see to that before the scene is painted, not after
+  const st = $('#stage').getBoundingClientRect(), same = innerWidth === OW.vw && innerHeight === OW.vh;
+  if (oTitle() !== OW.title || (same && (st.width !== OW.sw || st.height !== OW.sh))) resize();
   oHud.classList.toggle('o-busy', playing() && !G.paused && $('#confirm').hidden);
   ctx = vx;
   const k = OW.k, sx = shakeAmt > .3 ? Math.round(rand(-shakeAmt, shakeAmt) * k) : 0, sy = shakeAmt > .3 ? Math.round(rand(-shakeAmt, shakeAmt) * k) : 0;
@@ -22558,7 +22561,7 @@ function start(data) {
   buildIcons();
   applySkin();
   renderLooks();
-  let seen = false; new ResizeObserver(() => { if (seen && isO()) oResizing(); else { resize(); if (isO()) draw(); } seen = true; }).observe($('#stage'));
+  let seen = false; new ResizeObserver(() => { if (seen && isO()) { if (innerWidth !== OW.vw || innerHeight !== OW.vh) oResizing(); } else { resize(); if (isO()) draw(); } seen = true; }).observe($('#stage'));
   bindMenu();
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
