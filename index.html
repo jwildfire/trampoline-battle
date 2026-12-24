@@ -3513,7 +3513,7 @@ function raceBackdrop() {
 function raceDraw(layer) {
   const T = G.track; if (!T) return;
   if (layer === 'back') {
-    const cam = G.cam, L = cam.x - 60, R = cam.x + W / cam.z + 60, bottom = G.killY + 600;
+    const cam = G.cam, L = cam.x - 60 - oSide(), R = cam.x + W / cam.z + 60 + oSide(), bottom = G.killY + 600;
     const g0 = level.ground || ['#5cbf4a', '#3f9a33'];
     if (ctx === vx) oRoad(L, R, bottom);
     else for (const ln of T.lines) {
@@ -15174,7 +15174,7 @@ MINIS.push({
   draw(layer) {
     const A = G.za_av; if (!A) return;
     if (layer === 'back') {
-      const L = G.cam.x - 100, R = za_viewR() + 100;
+      const L = G.cam.x - 100 - oSide(), R = za_viewR() + 100 + oSide();
       for (const d of A.deco) {
         if (d.got || d.x < L || d.x > R) continue;
         const y = groundY(d.x); if (y == null) continue;
@@ -15887,7 +15887,7 @@ MINIS.push({
   },
   draw(layer) {
     const C = G.za_cw; if (!C) return;
-    const L = G.cam.x - 100, R = za_viewR() + 100, gy = x => groundY(x) ?? 430, top = 430 - 300;
+    const L = G.cam.x - 100 - oSide(), R = za_viewR() + 100 + oSide(), gy = x => groundY(x) ?? 430, top = 430 - 300;
     const halls = ZA_CW.halls.filter(([a, b]) => b + 60 > L && a - 60 < R);
     if (layer === 'back') {
       // the buildings: back wall and tiles
@@ -16684,7 +16684,7 @@ MINIS.push({
   },
   draw(layer) {
     const B = zb_BL, S = G.zb_bl; if (!S) return;
-    const cam = G.cam, L = cam.x - 50, R = cam.x + W / cam.z + 50, bot = cam.y + H / cam.z + 50;
+    const cam = G.cam, L = cam.x - 50 - oSide(), R = cam.x + W / cam.z + 50 + oSide(), bot = cam.y + H / cam.z + 50 + oUnder();
     if (layer === 'back') {
       if (G.phase !== 'live') this.cam();
       // red's bridge
@@ -16808,7 +16808,7 @@ MINIS.push({
   },
   draw(layer) {
     const B = zb_BR, S = G.zb_br; if (!S) return;
-    const cam = G.cam, L = cam.x - 60, R = cam.x + W / cam.z + 60;
+    const cam = G.cam, L = cam.x - 60 - oSide(), R = cam.x + W / cam.z + 60 + oSide();
     if (layer === 'back') {
       if (G.phase !== 'live') this.cam();
       // distance posts
@@ -17000,7 +17000,7 @@ MINIS.push({
   },
   draw(layer) {
     const S = G.zb_pp; if (!S || layer !== 'bed') return;
-    const cam = G.cam, L = cam.x - 100, R = cam.x + W / cam.z + 100;
+    const cam = G.cam, L = cam.x - 100 - oSide(), R = cam.x + W / cam.z + 100 + oSide();
     for (const P of S.pins) {
       if (P.x < L || P.x > R) continue;
       const sw = Math.sin(G.t * 2 + P.x) * .06 + Math.sin(G.t * 18) * .25 * P.wob;
@@ -17196,7 +17196,7 @@ MINIS.push({
   },
   draw(layer) {
     const S = G.zb_cr, CR = zb_CR; if (!S) return;
-    const cam = G.cam, L = cam.x - 60, R = cam.x + W / cam.z + 60, bot = cam.y + H / cam.z + 60;
+    const cam = G.cam, L = cam.x - 60 - oSide(), R = cam.x + W / cam.z + 60 + oSide(), bot = cam.y + H / cam.z + 60 + oUnder();
     if (layer === 'back') {
       if (G.phase !== 'live') this.cam();
     } else if (layer === 'bed') {
@@ -17250,7 +17250,7 @@ MINIS.push({
   },
   draw(layer) {
     const S = G.zb_mn; if (!S || layer !== 'back') return;
-    const cam = G.cam, L = cam.x - 60, R = cam.x + W / cam.z + 60;
+    const cam = G.cam, L = cam.x - 60 - oSide(), R = cam.x + W / cam.z + 60 + oSide();
     // craters dotted over the ground
     for (const [x, r] of S.craters) {
       if (x < L || x > R) continue;
@@ -18191,6 +18191,8 @@ Object.assign(vx, {
     else { oBoxed(a, b, i.width, i.height, 0); CP.drawImage.call(this, i, a, b); }
   },
 });
+// how much more than the play area a race shows at each side and below (nothing, in the other looks)
+const oSide = () => ctx === vx ? OW.ox / OW.k / G.cam.z : 0, oUnder = () => ctx === vx ? OW.oy / OW.k / G.cam.z : 0;
 const oEdge = x => (x === -20 || x === W + 20 || x === -50 || x === W + 50) && oHome() ? (x < 0 ? -3000 : 3000) : 0;
 
 // The touched tiles as a few rectangles that never overlap. Every read has a small cost of its own, so near neighbors go together.
