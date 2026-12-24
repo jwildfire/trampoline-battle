@@ -17913,6 +17913,7 @@ function oResize(vw, vh) {
   cv.style.width = OW.w / pr + 'px'; cv.style.height = OW.h / pr + 'px';
   if (cv.width !== OW.w || cv.height !== OW.h) { cv.width = OW.w; cv.height = OW.h; }
   if (oV.width !== OW.w || oV.height !== OW.h) { oV.width = OW.w; oV.height = OW.h; OW.ix = new Uint8Array(OW.w * OW.h); OW.al = new Uint8Array(OW.w * OW.h); oCanvasSize(OW.w, OW.h); }
+  OW.say = 7 / pr < 6.9 ? Math.max(2, Math.round(8 * pr / 7)) : 0; clearTimeout(oSettle);
   OW.seq++; oDropScene(); oFree(oSpr); oFree(oTxt); oFree(oArt);
 }
 
@@ -17926,19 +17927,20 @@ function oResizing() {
 // ---- words ----
 const oTxt = new Map(), oGl = new Map();
 const oNorm = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
-// letters: size 0 small, 1 small and bold, 2 and up the big alphabet at that many times 7 pixels
+// letters: size 0 small, 1 small and bold, 2 and up the big alphabet at that many times 7 pixels. -2 and down: the same with
+// thin strokes, for whole sentences. OW.say is the size for words that must be read where the small ones are too small (a phone)
 function oGlyph(ch, lv) {
   const key = ch + lv; let g = oGl.get(key); if (g) return g;
   const s = OGLYPH[ch]; if (!s) return null;
-  const w0 = parseInt(s[0], 36), at = (x, y) => x >= 0 && y >= 0 && x < w0 && y < 9 && (parseInt(s.substr(1 + y * 2, 2), 16) >> (6 - x) & 1) === 1;
-  let w = w0, h = 9, f;
+  const thin = lv < 0, w0 = parseInt(s[0], 36), at = (x, y) => x >= 0 && y >= 0 && x < w0 && y < 9 && (parseInt(s.substr(1 + y * 2, 2), 16) >> (6 - x) & 1) === 1;
+  let w = w0, h = 9, f; lv = Math.abs(lv);
   if (lv < 1) f = at;
   else if (lv < 2) { w = w0 + 1; f = (x, y) => at(x, y) || at(x - 1, y); }
   else {
     // grow by whole steps, rounding the corners on the way (not the back of a D, or it reads as an O), then thicken
     let p = at, m = 1;
     const dbl = (q) => (x, y) => { const X = x >> 1, Y = y >> 1, e = q(X, Y); if (ch === 'D' && !X) return e; const b = q(X, Y - 1), d = q(X - 1, Y), r = q(X + 1, Y), u = q(X, Y + 1); return y & 1 ? x & 1 ? r === u && r !== b && u !== d ? r : e : d === u && d !== b && u !== r ? d : e : x & 1 ? b === r && b !== d && r !== u ? r : e : b === d && b !== r && d !== u ? d : e; };
-    const fat = lv - 1 - (lv > 3);
+    const fat = thin ? 0 : lv - 1 - (lv > 3);
     let big = dbl(at); if (lv > 2) big = dbl(big);
     const ratio = (lv > 2 ? 4 : 2) / lv, cor = (x, y) => big(Math.floor((x + .5) * ratio), Math.floor((y + .5) * ratio));
     w = w0 * lv + fat; h = 9 * lv + fat;
@@ -17950,9 +17952,10 @@ function oGlyph(ch, lv) {
 const oFontOf = c => { const m = /(\d+(?:\.\d+)?)px/.exec(c.font), px = m ? +m[1] : 10; return [px, /Shout/.test(c.font) || /\b900\b/.test(c.font)]; };
 function oLevel(c, k) {
   const [px, loud] = oFontOf(c), cap = px * k * .72;
-  return cap < 9.8 ? (loud ? 1 : 0) : Math.max(2, Math.min(6, Math.round(cap / 7)));
+  const lv = cap < 9.8 ? (loud ? 1 : 0) : Math.max(2, Math.min(6, Math.round(cap / 7))); return OV.read ? Math.max(lv, OW.say) : lv;
 }
-const oGap = lv => lv < 2 ? 1 : lv - (lv > 3);
+const oGap = lv => (lv = Math.abs(lv)) < 2 ? 1 : lv - (lv > 3);
+const oCap = lv => (lv = Math.abs(lv)) < 2 ? 7 : 7 * lv; // how tall a capital is
 function oWidth(c, s, lv) {
   let w = 0; for (const ch of s) { const g = oGlyph(ch, lv); w += g ? g.w + oGap(lv) : Math.round(CanvasRenderingContext2D.prototype.measureText.call(c, ch).width * OW.k) + 1; }
   return Math.max(0, w - oGap(lv));
@@ -17960,7 +17963,7 @@ function oWidth(c, s, lv) {
 // a word as a small picture: its letters, or (r > 0) the same letters r pixels fatter, for outlines
 function oWord(s, lv, col, r) {
   const key = `${s}|${lv}|${col}|${r}`; let e = oTxt.get(key); if (e) return e;
-  const cap = lv < 2 ? 7 : 7 * lv, w = oWidth(vx, s, lv) + 2 * r + 2, h = (lv < 2 ? 9 : 9 * lv + lv) + 2 * r + 2, c = document.createElement('canvas');
+  const cap = oCap(lv), a = Math.abs(lv), w = oWidth(vx, s, lv) + 2 * r + 2, h = (a < 2 ? 9 : 10 * a) + 2 * r + 2, c = document.createElement('canvas');
   c.width = Math.max(1, w); c.height = h;
   const x = c.getContext('2d', OSOFT), base = oIdx(oC(col)), main = OPAL[base], hi = OPAL[OUP[base]], lo = OPAL[ODN[base]];
   const tone = lv > 1 && !r && OLUM[base] > 70;
@@ -18074,7 +18077,7 @@ function oSprite(name, frame, size) {
 // oFlush() then only looks at those places, and each layer is laid over the last one in memory (OV) and shown once, by oShow().
 const CP = CanvasRenderingContext2D.prototype;
 const OM = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, s: [], n: 0 }; // the transform now, and the saved ones
-const OV = { nx: 0, ny: 0, now: null, all: null, was: null, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, px: null, img: null, wide: 0, skip: 0, hx: 0, ha: 1, clip: 0, back: false, fade: false, still: false, hold: false };
+const OV = { nx: 0, ny: 0, now: null, all: null, was: null, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, px: null, img: null, wide: 0, skip: 0, hx: 0, ha: 1, clip: 0, back: false, fade: false, still: false, hold: false, read: false }; // read: name tags, which must be big enough to read
 const oFin = document.createElement('canvas'), oFx = oFin.getContext('2d');
 const oCTM = () => ctx === vx ? { a: OM.a, b: OM.b, c: OM.c, d: OM.d, e: OM.e, f: OM.f } : ctx.getTransform();
 function oCanvasSize(w, h) {
@@ -19330,7 +19333,15 @@ function oTube(x0, y0, x1, y1, w) {
   for (let j = 0; j <= n; j++) { const x = Math.round(x0 + (x1 - x0) * j / n), y = y0 + j; oF(OP.K[0], x - 1, y, w + 2, 1); oF(S[2], x, y, w, 1); oF(S[4], x, y, 1, 1); if (w > 2) oF(S[1], x + w - 1, y, 1, 1); if (w > 3) oF(S[3], x + 1, y, 1, 1); }
   oF(OP.K[0], x1 - 3, y1 - 3, w + 6, 4); oF(S[0], x1 - 2, y1 - 2, w + 4, 2);
 }
+// On a deck that tips (the pirate ship) the bed is painted level on a canvas of its own, then laid down turned. Its legs end inside the hull
+function oTipped(b) {
+  const { a, b: s, c, d, e, f } = OM, k = Math.hypot(a, s), mx = (b.x1 + b.x2) / 2, w = Math.ceil((b.x2 - b.x1 + 130) * k), h = Math.ceil(170 * k), px = w >> 1, py = Math.round(110 * k), t = oTipped.c || (oTipped.c = document.createElement('canvas').getContext('2d', OSOFT));
+  if (t.canvas.width !== w || t.canvas.height !== h) { t.canvas.width = w; t.canvas.height = h; } else { t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, w, h); }
+  t.setTransform(k, 0, 0, k, px - mx * k, py - b.y * k); const was = ctx; ctx = t; try { oBed(b); } finally { ctx = was; }
+  const co = a / k, si = s / k; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.setTransform(co, si, -si, co, Math.round(a * mx + c * b.y + e) - co * px + si * py, Math.round(s * mx + d * b.y + f) - si * px - co * py); ctx.drawImage(t.canvas, 0, 0); ctx.restore();
+}
 function oBed(b) {
+  if (ctx === vx && OM.b) return oTipped(b);
   oPx((X, Y, z, k) => {
     const xl = X(b.x1), xr = X(b.x2), y0 = Y(b.y), w = xr - xl, S = oScene || {}, ice = level.deco === 'ice' && b.style !== 'gold', gold = b.style === 'gold';
     if (b.off) {
@@ -19411,7 +19422,12 @@ function oRail() {
     for (const tm of TEAMS) {
       const tx = X(tm.aimX), c = oRamp(PCOL[tm.t]), tw = z(34), ty = y - (h >> 1) - 2, th = h + 5, rope = (x0, y0, a, b) => { const n = Math.max(1, b - y0); for (let j = 0; j < n; j++) { const q = Math.round(x0 + (a - x0) * j / n); oF(K[0], q - 1, y0 + j, 4, 1); oF(j & 2 ? K[5] : K[6], q, y0 + j, 2, 1); } };
       const hook = (hx, hy, hw) => { oF(K[0], hx - (hw >> 1) - 1, hy - 1, hw + 2, 5); oF(K[4], hx - (hw >> 1), hy, hw, 3); oF(K[6], hx - (hw >> 1), hy, hw, 1); };
-      if (tm.hanging.length) for (const r of tm.hanging) { const hx = X((r.p.hL.x + r.p.hR.x) / 2), hy = Y(r.p.hL.y - 5); rope(tx, ty + th - 1, hx, hy); hook(hx, hy, z(26 * r.s)); }
+      if (tm.hanging.length) {
+        const H = tm.hanging.map(r => [X((r.p.hL.x + r.p.hR.x) / 2 + (r.oX || 0)), Y(r.p.hL.y - 5), z(26 * r.s)]), a = Math.min(tx, ...H.map(q => q[0])), b = Math.max(tx, ...H.map(q => q[0])), by = ty + th + 3;
+        if (b - a > 6) { rope(tx, ty + th - 1, tx, by); for (const [hx, hy] of H) rope(hx, by, hx, hy); oF(K[0], a - 4, by - 1, b - a + 9, 5); oF(K[4], a - 3, by, b - a + 7, 3); oF(K[6], a - 3, by, b - a + 7, 1); }
+        else for (const [hx, hy] of H) rope(tx, ty + th - 1, hx, hy);
+        for (const q of H) hook(...q);
+      }
       else { rope(tx, ty + th - 1, tx, ty + th + z(14)); hook(tx, ty + th + z(14), z(24)); }
       oF(K[0], tx - (tw >> 1), ty, tw, th); oF(K[0], tx - (tw >> 1) - 1, ty + 1, tw + 2, th - 2); oF(c[2], tx - (tw >> 1) + 1, ty + 1, tw - 2, th - 2); oF(c[3], tx - (tw >> 1) + 1, ty + 1, tw - 2, 2); oF(c[1], tx - (tw >> 1) + 1, ty + th - 4, tw - 2, 3);
       // a paw on the trolley
@@ -19419,6 +19435,48 @@ function oRail() {
       for (const s of [-1, 1]) { const wx = tx + s * Math.round(tw * .3); oF(K[0], wx - 2, ty - 2, 5, 4); oF(S[3], wx - 1, ty - 1, 3, 2); }
     }
   });
+}
+// Cats on the crane are spread out, so nobody hangs in front of anybody. Only the picture moves (r.oX, in game units, gone
+// again right after the drop): the trolley, the dotted line and the place where they come down stay where the game has them.
+function oCrane() {
+  const dt = clamp(G.t - (OW.ct ?? G.t), 0, .1), T = []; OW.ct = G.t;
+  for (const r of rags) r.oT = 0, r.oHung = false;
+  if (G.phase === 'aim') for (const tm of TEAMS) {
+    if (!tm.hanging.length) continue;
+    const L = []; for (const r of tm.hanging) { const q = L[L.length - 1]; if (q && (!G.four || q.pl === r.pl)) q.r.push(r); else L.push({ pl: r.pl, r: [r] }); }
+    for (const q of L) { q.cw = q.r.reduce((n, r) => n + 54 * r.s, 0); q.w = G.four ? Math.max(q.cw, (oWidth(vx, oNorm(tagText(q.r[0])), Math.max(1, OW.say)) + 6) / OW.k + 14) : q.cw; }
+    T.push({ tm, L, w: L.reduce((n, q) => n + q.w, 0), x: tm.aimX });
+  }
+  // the two teams make room for each other, and keep their sides until one has really gone past
+  if (T.length > 1) { const [a, b] = T, d = b.x - a.x; if (!OW.cs || d * OW.cs < -24) OW.cs = d < 0 ? -1 : 1; const m = (a.w + b.w) / 2 + 4 - d * OW.cs; if (m > 0) { a.x -= OW.cs * m / 2; b.x += OW.cs * m / 2; } }
+  const edge = OW.ox / OW.k - 6;
+  for (const t of T) {
+    let x = clamp(t.x, t.w / 2 - edge, W + edge - t.w / 2) - t.w / 2;
+    for (const q of t.L) { q.x = x + q.w / 2; let u = q.x - q.cw / 2; for (const r of q.r) { r.oT = u + 27 * r.s - t.tm.aimX - r.slot * 26; r.oHung = true; u += 54 * r.s; } x += q.w; }
+  }
+  for (const r of rags) if (r.oT || r.oX) { r.oX = r.oX == null ? r.oT : r.oX + (r.oT - r.oX) * (1 - Math.exp(-dt * 14)); if (!r.oT && Math.abs(r.oX) < .5) r.oX = 0; }
+  return T;
+}
+// where each team will come down
+function oAims(T) {
+  for (const { tm } of T) {
+    const by = bedYAt(tm.aimX);
+    oPx((X, Y) => { const x = X(tm.aimX), y0 = Y(RAILY + 22), y1 = Y(by) - 4; for (let y = y0 + Math.floor(G.t * 28) % 8; y < y1; y += 8) oF(OP.B[1], x - 1, y, 2, 3); });
+    ctx.strokeStyle = PCOL[tm.t]; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(tm.aimX, by, 24, 7, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+// name tags and hints go under the cats' feet: over their heads is where the crane is. Says which places are taken
+function oCraneWords(T) {
+  const lv = OW.say ? -OW.say : 1, tag = Math.max(1, OW.say), done = [], feet = Math.max(...T.map(t => Math.max(...t.tm.hanging.map(r => r.p.fL.y)))) + 14;
+  if (G.four) for (const { L } of T) for (const q of L) { for (const r of q.r) r.tagY = feet + (oCap(tag) + 12) / 2 / OW.k; drawTag(q.r[0], q.x + q.r[0].oX - q.r[0].oT); }
+  for (const { tm, L } of T) oPx((X, Y) => {
+    const t = tm.t, r = tm.hanging[0], z = L[L.length - 1], kind = BODIES[tm.bodySel].label + (tm.bodySel !== 'normal' ? ' ×' + tm.bodies[tm.bodySel] : ''), keys = GP.used ? 'Up swap · A drop' : t && settings.mode !== 'cpu' ? '↑ swap · ↓ drop' : 'W swap · S drop';
+    // a phone has buttons that say what they do
+    const txt = oNorm(isCpu(t) ? `${nameOf(t)} is aiming…` : OW.say ? kind : `${kind} · ${keys}`), w = oWidth(vx, txt, lv) + 16, h = oCap(lv) + 11, x = clamp(X((L[0].x - L[0].w / 2 + z.x + z.w / 2) / 2 + r.oX - r.oT) - (w >> 1), 4, OW.w - w - 4);
+    let y = Y(feet) + (G.four ? oCap(tag) + 17 : 0); for (const q of done) if (x < q.x + q.w + 3 && x + w + 3 > q.x) y = q.y + h + 3;
+    done.push({ x, y, w }); oBox(x, y, w, h, OP.S[5], OP.S[4]); oText(txt, x + (w >> 1), y + 5, lv, PCOL[t]);
+  });
+  const X = x => (x - OW.ox) / OW.k, Y = y => (y - OW.oy) / OW.k; return done.map(q => ({ x0: X(q.x), x1: X(q.x + q.w), y0: Y(q.y), y1: Y(q.y + oCap(lv) + 11) }));
 }
 // a window-sized picture to fill pixel by pixel, one per name. Anything made of many thin slices goes through it, since some
 // browsers draw slices slowly. d: its pixels, row by row. put(y, l, b): show rows y to b, from column l on
@@ -19627,36 +19685,72 @@ function oGiant(gx, gy, open, snore) {
   });
 }
 // ---- score strip, banners and the pause screen ----
-const OHEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
 function oBox(x, y, w, h, fill, lo) { oF(OP.K[0], x + 2, y, w - 4, h); oF(OP.K[0], x, y + 2, w, h - 4); oF(OP.K[0], x + 1, y + 1, w - 2, h - 2); oF(fill, x + 2, y + 1, w - 4, h - 3); oF(fill, x + 1, y + 2, w - 2, h - 5); if (lo) oF(lo, x + 2, y + h - 4, w - 4, 2); }
 function oText(s, x, y, lv, col, r = 0, al = .5) { s = oNorm(s); const w = oWidth(vx, s, lv), X = Math.round(x - w * al); if (r) { const o = oWord(s, lv, OP.K[0], r); ctx.drawImage(o.c, X - r - 1, y - r - 1); } const e = oWord(s, lv, col, 0); ctx.drawImage(e.c, X - 1, y - 1); return w; }
+// a heart w pixels wide, lit from the upper left
+function oHeart(w, c) {
+  return oKeep(`heart${w}|${c[2]}`, () => {
+    const P = new OPaint(w + 2, w + 2), r = w / 4 + .2, h = w * .92, R = c.map(oC);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = i + .5 - w / 2, y = j + .5, u = Math.abs(x), low = (h - y) / (h - r) * (w / 2 + .3);
+      if (y < r ? (u - w / 4) ** 2 + (y - r) ** 2 > r * r : u > Math.min(w / 2, low * (1.18 - .18 * (y - r) / (h - r)))) continue;
+      P.s(i + 1, j + 1, (x + w * .27) ** 2 + (y - w * .24) ** 2 < (w * .11) ** 2 ? R[4] : x * .6 + y > w * .62 ? R[1] : R[2]);
+    }
+    return P.rim(OQ.K[0]).out();
+  });
+}
+// the round's score, clock and lives: the same size on the screen as in the other looks, or bigger
 function oMini(mid, left, right, solo, cx) {
-  oPx((X, Y, z) => {
-    const y = Y(10), h = 15, w = Math.max(z(80), oWidth(vx, mid, 1) + 16), x = X(cx) - (w >> 1); oBox(x, y, w, h, OP.K[8], OP.K[6]); oText(mid.replace(/♥/g, ' x'), x + (w >> 1), y + 3, 1, OP.K[0]);
+  oPx((X, Y, z, k) => {
+    const y = Y(24), lv = Math.max(2, Math.ceil(14.4 * k / 7 - .05)), ls = Math.max(2, Math.ceil(18.7 * k / 7 - .05)), hw = Math.max(9, Math.round(17 * k)), box = (x, w, h, a, b) => oBox(x, y - (h >> 1), w, h, a, b), word = (s, x, l, c, al) => oText(s, x, y - Math.round(oCap(l) / 2), l, c, 0, al);
+    const [clock, more] = mid.split(/\s*♥/), cw = oWidth(vx, clock, lv), mw = more ? hw + 6 + oWidth(vx, more, lv) : 0, w = Math.max(z(84), cw + 18 + (more ? mw + 10 : 0)), x = X(cx) - (w >> 1);
+    box(x, w, 7 * lv + 9, OP.K[8], OP.K[6]);
+    const mx = x + ((w - cw - (more ? mw + 10 : 0)) >> 1); word(clock, mx, lv, OP.K[0], 0);
+    if (more) { ctx.drawImage(oHeart(hw, oRamp(PCOL[0])), mx + cw + 9, y - (hw >> 1) - 1); word(more, mx + cw + hw + 15, lv, OP.K[0], 0); }
     for (const [v, t, s] of [[left, 0, -1], [right, 1, 1]]) {
-      if (v == null) continue; const c = oRamp(solo && t ? OP.S[4] : PCOL[t]), hearts = /^♥+$/.test(v) ? v.length : 0, ww = hearts ? (hearts > 6 ? 30 : hearts * 9 + 5) : oWidth(vx, String(v), 2) + 10, bx = s < 0 ? x - ww - 4 : x + w + 4;
-      oBox(bx, y - (hearts ? 0 : 2), ww, hearts ? h : h + 5, hearts ? OP.K[8] : c[2], hearts ? OP.K[6] : c[1]);
-      if (hearts) { for (let i = 0; i < Math.min(hearts, hearts > 6 ? 1 : 6); i++) OHEART.forEach((r, j) => { for (let a = 0; a < 7; a++) if (r[a] === 'X') oF(j === 1 && a < 3 && a > 0 ? c[4] : j > 3 ? c[1] : c[2], bx + 3 + i * 9 + a, y + 4 + j, 1, 1); }); if (hearts > 6) oText('x' + hearts, bx + 20, y + 3, 1, OP.K[0]); }
-      else oText(v, bx + (ww >> 1), y, 2, OP.S[5]);
+      if (v == null) continue; const c = oRamp(solo && t ? OP.S[4] : PCOL[t]), n = /^♥+$/.test(v) ? v.length : 0, few = n > 5 ? 1 : n, nw = n > 5 ? oWidth(vx, String(n), lv) + 5 : 0;
+      const ww = n ? few * (hw + 3) + 9 + nw : oWidth(vx, String(v), ls) + 14, bx = s < 0 ? x - ww - 4 : x + w + 4;
+      box(bx, ww, n ? 7 * lv + 9 : 7 * ls + 9, n ? OP.K[8] : c[2], n ? OP.K[6] : c[1]);
+      if (n) { for (let i = 0; i < few; i++) ctx.drawImage(oHeart(hw, c), bx + 5 + i * (hw + 3), y - (hw >> 1) - 1); if (nw) word(n, bx + hw + 11, lv, OP.K[0], 0); }
+      else word(v, bx + (ww >> 1), ls, OP.S[5]);
     }
   });
 }
 function oWrap(s, lv, max) { const out = []; let l = ''; for (const w of oNorm(s).split(' ')) { const t = l ? l + ' ' + w : w; if (l && oWidth(vx, t, lv) > max) { out.push(l); l = w; } else l = t; } if (l) out.push(l); return out; }
+// a few lines of nearly the same length, none wider than max
+function oLines(s, lv, max) { const w = oWidth(vx, oNorm(s), lv), n = Math.ceil(w / max); let q = w / n, L; do { L = oWrap(s, lv, q); q *= 1.06; } while (L.length > n && q < max * 1.3); return L; }
+// Where the banner goes, in canvas pixels. While the crane is moving it sits under the trampoline, clear of the cats, the hints and the bed
+function oToastAt(t, pop) {
+  const k = OW.k, cx = Math.round(OW.ox + W / 2 * k), max = Math.min(OW.w - 24, Math.round(900 * k)), low = G.phase === 'aim';
+  let lv = clamp(Math.round((low ? 38 : 48) * k * .72 / 7) + (pop || 0), 2, 6); while (lv > 2 && oWidth(vx, oNorm(t.text), lv) > max) lv--;
+  const rows = oWrap(t.text, lv, max), y = Math.round(OW.oy + (low ? bed.y + 74 : 250) * k - lv * 3.5), sub = t.sub ? oLines(t.sub, -2, Math.min(OW.w - 40, Math.max(640, Math.round(760 * k)))) : [], by = y + lv * 8 + 6;
+  return { cx, y, lv, rows, sub, by, w: Math.max(0, ...rows.map(s => oWidth(vx, oNorm(s), lv))), sw: sub.length ? Math.max(...sub.map(s => oWidth(vx, s, -2))) + 20 : 0, sh: sub.length ? sub.length * 19 + 11 : 0 };
+}
+function oToastBox(t) { const a = oToastAt(t), w = Math.max(a.w, a.sw) / 2 + 8, X = x => (x - OW.ox) / OW.k, Y = y => (y - OW.oy) / OW.k; return { x0: X(a.cx - w), x1: X(a.cx + w), y0: Y(a.y - (a.rows.length - 1) * (a.lv * 8 + 4) - 6), y1: Y(a.sh ? a.by + a.sh : a.by) }; }
 function oToast(t, k, end) {
   if (k > end - .12) return; // banners pop in and out
-  oPx((X, Y, z, K1) => {
-    const cx = X(W / 2), max = Math.min(OW.w - 24, z(900)); let lv = clamp(Math.round(48 * FDK * K1 * .72 / 7) + (k > .06 && k < .14 ? 1 : 0), 2, 6); while (lv > 2 && oWidth(vx, oNorm(t.text), lv) > max) lv--; if (k < .06) lv = Math.max(1, lv - 1);
-    const y = Y(250) - Math.round(lv * 3.5), rows = oWrap(t.text, lv, max); rows.forEach((r, i) => oText(r, cx, y + (i - rows.length + 1) * (lv * 8 + 4), lv, t.color === '#ffffff' ? OP.S[5] : t.color, Math.max(2, lv - 1)));
-    if (t.sub && k > .1) { const L = oWrap(t.sub, 1, Math.min(OW.w - 40, z(700))), w = Math.max(...L.map(s => oWidth(vx, s, 1))) + 16, h = L.length * 11 + 9, by = y + lv * 7 + lv + 7; oBox(cx - (w >> 1), by, w, h, OP.K[8], OP.K[6]); L.forEach((s, i) => oText(s, cx, by + 4 + i * 11, 1, OP.K[0])); }
+  const a = oToastAt(t, k < .06 ? -1 : k < .14 ? 1 : 0);
+  oPx(() => {
+    a.rows.forEach((r, i) => oText(r, a.cx, a.y + (i - a.rows.length + 1) * (a.lv * 8 + 4), a.lv, t.color === '#ffffff' ? OP.S[5] : t.color, Math.max(2, a.lv - 1)));
+    if (a.sh && k > .1) { oBox(a.cx - (a.sw >> 1), a.by, a.sw, a.sh, OP.K[8], OP.K[6]); a.sub.forEach((s, i) => oText(s, a.cx, a.by + 5 + i * 19, -2, OP.K[0])); }
   });
 }
+// ---- what the cats say ----
+const oSayLv = () => OW.say ? -OW.say : pr < 1 ? 0 : 1;
+function oSaySize(b) {
+  const lv = oSayLv(), a = Math.abs(lv), L = b.oL && b.oLv === lv ? b.oL : oLines(b.text, lv, Math.min(OW.w * .4, a < 2 ? 190 : 130 * a)), h = (a < 2 ? 11 : 9 * a) * (L.length - 1) + oCap(lv); b.oL = L; b.oLv = lv;
+  return { width: Math.max(...L.map(s => oWidth(vx, s, lv))) / OM.a, actualBoundingBoxAscent: h / 2 / OM.a, actualBoundingBoxDescent: h / 2 / OM.a };
+}
+function oSay(b, x, y) { const lv = b.oLv, q = Math.abs(lv) < 2 ? 11 : -9 * lv, h = q * (b.oL.length - 1) + oCap(lv); oPx((X, Y) => b.oL.forEach((s, i) => oText(s, X(x), Y(y) - (h >> 1) + i * q, lv, OP.K[0]))); }
+// everybody's face but the speaker's
+const oFaces = me => rags.filter(r => r !== me && r.active && !r.lost && r.cat && r.cat.hx != null).map(r => { const a = r.cat, q = 15 * r.s; return { x0: a.hx - q, x1: a.hx + q, y0: a.hy - q, y1: a.hy + q }; });
 function oPaused() {
   oPx((X, Y, z) => {
     ctx.globalAlpha = .5; oF(OP.B[0], 0, 0, OW.w, OW.h); ctx.globalAlpha = 1;
     const cx = X(W / 2), lv = clamp(Math.round(64 * FDK * OW.k * .72 / 7), 3, 6), y = Y(300) - lv * 4, t = performance.now() / 1000, w = oWidth(vx, 'PAUSED', lv);
     oText('PAUSED', cx, y, lv, OP.Y[2], lv);
     const c = oCat((t * .4) % 1 > .9 ? 'napEar' : 'nap', 'gray', z(70), 0); ctx.drawImage(c, cx - (c.width >> 1), y - lv - c.height + 2); for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; oText('z', cx + (c.width >> 1) + 2 + Math.round(q * 8), y - lv - c.height + 4 - Math.round(q * 18), q > .5 ? 1 : 0, OP.S[5], 1); }
-    const how = GP.used ? 'press Start or B to keep bouncing' : 'press P to keep bouncing', hw = oWidth(vx, how, 1) + 16, hy = y + lv * 8 + 10; oBox(cx - (hw >> 1), hy, hw, 17, OP.K[8], OP.K[6]); oText(how, cx, hy + 4, 1, OP.K[0]);
+    const how = GP.used ? 'press Start or B to keep bouncing' : 'press P to keep bouncing', hw = oWidth(vx, how, -2) + 20, hy = y + lv * 8 + 10; oBox(cx - (hw >> 1), hy, hw, 30, OP.K[8], OP.K[6]); oText(how, cx, hy + 6, -2, OP.K[0]);
   });
 }
 // ---- the page around the game: title view, icons and the size of a page pixel ----
@@ -19672,7 +19766,7 @@ function oUnit(vw, vh) {
 }
 const oTitle = () => !$('#menu').hidden;
 // "More stuff" rolls the menu up, so the new choices come into view under the start button
-function oShowMore() { const p = $('#menu .panel'); p.scrollTo({ top: p.scrollTop + $('#moreBtn').getBoundingClientRect().top - p.getBoundingClientRect().top - 6 * OW.u, behavior: reduceMotion ? 'auto' : 'smooth' }); }
+function oShowMore() { const p = $('#menu .panel'); p.scrollTo({ top: p.scrollTop + $('#menu .go-row').getBoundingClientRect().top - p.getBoundingClientRect().top - 6 * OW.u, behavior: reduceMotion ? 'auto' : 'smooth' }); }
 // on the title screen the world moves over, so the trampoline bounces beside the panel instead of behind it
 function oTitleView(vw, vh) {
   OW.title = oTitle(); const b = oTopBed(); if (!OW.title || !b) return;
@@ -19766,7 +19860,7 @@ function oIcon(name) {
 // its hips sit on the pixel grid: it then steps a whole pixel at a time and never shimmers. oFlush(false) cleans the edges.
 function oFighter(r) {
   const M = oCTM(), p = r.p.pelvis, x = M.a * p.x + M.e, y = M.d * p.y + M.f;
-  ctx.save(); ctx.translate((Math.round(x) - x) / M.a, (Math.round(y) - y) / M.d);
+  ctx.save(); ctx.translate((Math.round(x + (r.oX || 0) * M.a) - x) / M.a, (Math.round(y) - y) / M.d);
   drawRag(r);
   ctx.restore();
 }
@@ -19795,17 +19889,18 @@ function drawOrange() {
   oFlush(true, false, true); OV.back = false;
   if (G.eng && G.eng.drawWorld) { G.eng.drawWorld('mid'); oFlush(true); }
   for (const r of rags) if (r.lost) oFighter(r);
+  if (fx.puffs.length || fx.rings.length) { OV.fade = true; drawRings(); drawPuffs(); oFlush(false, true); OV.fade = false; }
   for (const it of items) drawItem(it);
   for (const r of rags) if (!r.lost && !r.active && !r.kin) oFighter(r);
   for (const r of rags) if (!r.lost && r.active) oFighter(r);
   oFlush(false);
   oWalls(true); drawHazards('front'); oWalls(false);
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('front');
-  if (G.game === 'battle') drawRail();
+  const T = oCrane(); if (G.game === 'battle') drawRail(); oAims(T);
   oFlush(true); OV.fade = true;
   for (const tm of TEAMS) for (const r of tm.hanging) oFighter(r);
-  if (G.four) { layoutTags(); for (const r of rags) if (tagShown(r)) drawTag(r); }
-  drawAim();
+  OV.read = true; if (G.four) { layoutTags(); for (const r of rags) if (tagShown(r) && !r.oHung) drawTag(r); }
+  OW.taken = T.length ? oCraneWords(T) : []; OV.read = false;
   drawFx();
   oFlush(false, true); OV.fade = false;
   still();
@@ -21099,8 +21194,8 @@ function drawHat(hat, look, col) {
 }
 // the top of a fighter's head, hat included, for name tags and speech bubbles (k: how far up that is on a stick fighter)
 function headTop(r, k = 30) {
-  const a = r.cat, p = r.p; if (orangeOn() && of_ok && a && a.tx != null && !r.xd_limb) return { x: p.pelvis.x + a.tx, y: p.pelvis.y + a.ty };
-  return { x: p.head.x, y: p.head.y - k * r.s };
+  const a = r.cat, p = r.p, m = ctx === vx && r.oX || 0; if (orangeOn() && of_ok && a && a.tx != null && !r.xd_limb) return { x: p.pelvis.x + a.tx + m, y: p.pelvis.y + a.ty };
+  return { x: p.head.x + m, y: p.head.y - k * r.s };
 }
 // while a level draws its crowns, bombs and arrows, every head it looks up is the cat's head, and what a hand holds (a rope,
 // a fishing rod, a torch) is in his teeth
@@ -21117,11 +21212,12 @@ function atHeads(fn) {
 function roboCat() { for (const d of [-1, 1]) { ctx.fillStyle = INK; tri(d * 19, -8, d * 17, -31, d * 1, -15); ctx.fillStyle = '#f0a851'; tri(d * 16, -11, d * 15, -26, d * 4, -14); ctx.fillStyle = '#f9b9a6'; tri(d * 14, -13, d * 13.5, -21, d * 7, -14); } }
 // ===== END ORANGE FIGHTERS =====
 // 4 Players: a small name tag over each player's fighter ("Red 1", "Blue 2")
-function drawTag(r) {
-  const h = headTop(r), txt = `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`, y = r.tagY ?? h.y - 16;
+const tagText = r => `${nameOf(r.team).slice(0, 8)} ${r.pl + 1}`;
+function drawTag(r, x) {
+  const h = headTop(r), txt = tagText(r), y = r.tagY ?? h.y - 16;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const fs = labelPx(14 * FDK); ctx.font = fs + 'px ' + FD;
-  const w = ctx.measureText(txt).width + 14, hh = Math.max(20, fs + 8);
+  const w = ctx.measureText(txt).width + 14, hh = ctx === vx ? (oCap(oLevel(ctx, OM.a)) + 8) / OM.a : Math.max(20, fs + 8); if (x != null) h.x = x;
   ctx.fillStyle = INK; roundRect(h.x - w / 2 - 2, y - hh / 2 - 2, w + 4, hh + 4, 8); ctx.fill();
   ctx.fillStyle = r.pl ? PCOL2[r.team] : PCOL[r.team]; roundRect(h.x - w / 2, y - hh / 2, w, hh, 6); ctx.fill();
   outlinedText(txt, h.x, y + 1, fs, FD, '#ffffff', null, 0);
@@ -21129,7 +21225,7 @@ function drawTag(r) {
 }
 // name tags stack up instead of covering each other when fighters bunch together
 function layoutTags() {
-  const list = rags.filter(tagShown).sort((a, b) => b.p.head.y - a.p.head.y), done = [];
+  const list = rags.filter(r => tagShown(r) && !(ctx === vx && r.oHung)).sort((a, b) => b.p.head.y - a.p.head.y), done = [];
   for (const r of list) {
     const h = headTop(r), w = r.tagW || 80, hh = r.tagH || 24;
     let y = h.y - 16;
@@ -21531,13 +21627,21 @@ function drawItem(it) {
   ctx.restore();
 }
 
-function drawFx() {
+// dust and landing rings. In the Orange look they go behind the fighters: white dots over the fur looked like a pattern on it
+function drawRings() {
   for (const g of fx.rings) {
     const k = g.t / .45;
     ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6 * (1 - k) + 1;
     ctx.beginPath(); ctx.ellipse(g.x, g.y, g.R * k, 12 * k + 2, 0, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+function drawPuffs() {
+  for (const p of fx.puffs) { ctx.globalAlpha = 1 - p.t / p.life; circle(p.x, p.y, p.r * (1 + p.t), p.color); }
+  ctx.globalAlpha = 1;
+}
+function drawFx() {
+  if (ctx !== vx) drawRings();
   for (const b of fx.bursts) {
     const k = b.t / .28, R = (18 + 26 * k) * b.k;
     ctx.globalAlpha = 1 - k * .8;
@@ -21561,8 +21665,7 @@ function drawFx() {
     ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a); ctx.scale(h.s, h.s); drawHat(h.hat, 1, h.col); ctx.restore();
   }
   ctx.globalAlpha = 1;
-  for (const p of fx.puffs) { ctx.globalAlpha = 1 - p.t / p.life; circle(p.x, p.y, p.r * (1 + p.t), p.color); }
-  ctx.globalAlpha = 1;
+  if (ctx !== vx) drawPuffs();
   // labels never sit on each other: banners, name tags and speech bubbles are placed first, then each pop-up word
   // (oldest first) steps up out of the way of anything already there, easing to its spot so it slides instead of jumping
   const cam = G.cam || { x: 0, y: 0, z: 1 }, arcade = skin() === 'arcade';
@@ -21575,18 +21678,26 @@ function drawFx() {
     let hy = ht.y - 18;
     if (tagShown(r) && r.tagY != null) hy = Math.min(hy, r.tagY - (r.tagH || 24) / 2 - 24);
     // the bubble is sized from the text exactly as it will be drawn (same font, same pixel unit on the 8-Bit skin)
-    const m = ctx.measureText(b.text), th = Math.max(13, (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0));
+    const m = ctx === vx ? oSaySize(b) : ctx.measureText(b.text), th = Math.max(13, (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0));
     const pad = Math.max(8, th * .6), w = m.width + 2 * pad, bh = Math.round(th + 9);
     const x = clamp(hx, w / 2 + 6, W - w / 2 - 6), lo = G.eng ? -1e9 : Math.max(bh / 2 + 4, top + bh / 2 + 4);
     const box = y => ({ x0: x - w / 2 - 4, x1: x + w / 2 + 4, y0: y - bh / 2 - 4, y1: y + bh / 2 + 13 });
     let y = Math.max(hy, lo), ok = false;
-    for (let n = 0; n < 5; n++) {
-      const bx = box(y), hit = placed.find(q => bx.x1 > q.x0 && bx.x0 < q.x1 && bx.y1 > q.y0 && bx.y0 < q.y1);
-      if (!hit) { ok = true; break; }
-      y = hit.y0 - (bh / 2 + 13) - 1;
-    }
+    const free = all => {
+      for (let n = 0; n < 5; n++) {
+        const bx = box(y), hit = all.find(q => bx.x1 > q.x0 && bx.x0 < q.x1 && bx.y1 > q.y0 && bx.y0 < q.y1);
+        if (!hit) return true;
+        y = hit.y0 - (bh / 2 + 13) - 1;
+      }
+      return false;
+    };
+    // the cats' faces come first, if there is a place for the words that leaves them free
+    if (ctx === vx && !(free(placed.concat(oFaces(r))) && y >= lo && hy - y <= 120)) y = Math.max(hy, lo);
+    ok = free(placed);
     // no room near the head: this line goes unsaid rather than covering another
     if (!ok || y < lo || hy - y > 120) return null;
+    if (ctx === vx && y > hy + 10) return null; // no room over his head
+    if (ctx === vx) { b.up = b.up == null ? hy - y : b.up + (hy - y - b.up) * .3; y = Math.max(hy - b.up, lo); }
     placed.push(box(y));
     return { b, hx, w, bh, x, y };
   }).filter(Boolean);
@@ -21635,6 +21746,7 @@ function drawFx() {
     ctx.fillStyle = INK; roundRect(x - w / 2 - 2, y - hb - 2, w + 4, bh + 4, 11); ctx.fill();
     tri(tx - 7, y + hb - 1, tx + 5, y + hb - 1, tx - 1, y + hb + 11);
     ctx.fillStyle = '#ffffff'; roundRect(x - w / 2, y - hb, w, bh, 9); ctx.fill();
+    if (ctx === vx) { oSay(b, x, y); continue; }
     ctx.fillStyle = INK; ctx.fillText(b.text, x, y + 1);
   }
   ctx.globalAlpha = 1;
@@ -21656,7 +21768,7 @@ function outlinedText(text, x, y, px, font, fill, stroke, lw) {
 // where the banner text sits this frame (in play-area units), for the pop-ups to keep clear of
 function bannerBoxes() {
   const out = [], t = G.toast;
-  if (t && !(G.paused && playing())) {
+  if (ctx === vx) { out.push(...OW.taken); if (t && !(G.paused && playing())) out.push(oToastBox(t)); } else if (t && !(G.paused && playing())) {
     ctx.font = Math.round(48 * FDK) + 'px ' + FD;
     let w = ctx.measureText(t.sw ? t.text : skinWord(t.text)).width * 1.12 + 24;
     if (t.sub) { ctx.font = '900 20px Nunito, ui-rounded, sans-serif'; w = Math.max(w, ctx.measureText(t.sub).width + 20); }
