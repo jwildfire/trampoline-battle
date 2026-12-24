@@ -1,6 +1,6 @@
 # Trampoline Battle
 
-A ragdoll brawl on trampolines, designed with my kids. Touch the ground and you're out.
+A ragdoll brawl on trampolines, designed with my kids. Every fighter is Orange the cat, in a silly hat. Touch the ground and you're out.
 
 **Play:** https://jwildfire.github.io/trampoline-battle/
 
@@ -8,17 +8,27 @@ Made by Jeremy and the kids. Part of the [GameOn arcade](https://jwildfire.githu
 
 It works on desktop, iPad and phones (turn the phone sideways). The game is one file, so you can also open `index.html` straight from this folder.
 
+## What kind of game
+
+- **Bounce:** on trampolines.
+- **Race:** funny car races, in bathtubs, couches and hot dogs.
+- **Climb:** up the tower, with wall jumps, ladders and lava.
+- **Whatever:** a random one of the three every round.
+
+**Just Bounce** starts a game with a random level, look and items every round. **More stuff** is for picking them yourself.
+
 ## Modes
 
-- **Battle:** both teams drop a fighter from the crane at the same time, then fight. Knock enemies off to score. 10 arenas.
-- **Party Levels:** 20 mini-games on trampolines (see below). Rounds to win: 1, 2 or 3.
+- **Battle:** on trampolines only. Both teams drop a fighter from the crane at the same time, then fight. Knock enemies off to score. 10 arenas.
+- **Party Levels:** 140 mini-games: 100 on trampolines, 20 races and 20 climbs. Rounds to win: 1, 2 or 3, or "You tell me".
 - **Survival:** no fighting, just stay on. Something new joins every 10 seconds: cows, cannons, sweepers, lava, wind. Solo keeps your best time.
 - **Pile-Up:** start with nothing. Every round adds one chaos card and they all stay, so the last rounds are absurd.
 - **Endless:** random party level after random party level. Solo gets 3 lives; how many can you clear?
+- **Pure Chaos:** only the wildest levels, every hazard at full speed, with extra chaos on top.
 
 Who's playing: **Solo**, **2 Players** (one keyboard, two sets of on-screen buttons or two controllers), **vs Computer** or **4 Players** (two a side, one controller each; car and tower levels stay one a side and teammates share).
 
-## Party levels
+## The top 20 trampoline levels
 
 | # | Level | Rules |
 |---|---|---|
@@ -43,7 +53,7 @@ Who's playing: **Solo**, **2 Players** (one keyboard, two sets of on-screen butt
 | 19 | Cannon Alley | Jump low shots, stay low for high ones |
 | 20 | Balloon Pop | Pop all the balloons in your color |
 
-The full list of 100 ranked ideas, with mockups, is in [`design/level-ideas.html`](design/level-ideas.html).
+The ranked ideas behind the levels, with mockups, are in `design/`: [trampolines](design/level-ideas.html), [races](design/race-ideas.html) and [climbs](design/climb-ideas.html). How to add one is in [`levels/HOW-TO-ADD-LEVELS.md`](levels/HOW-TO-ADD-LEVELS.md), and for races and climbs [`levels/ENGINES.md`](levels/ENGINES.md).
 
 In the party modes, jumping just as you land on a trampoline bounces you higher each time.
 
@@ -57,26 +67,33 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 - With a controller, buttons show A and B badges (A picks, B goes back); on the results box A is Rematch and B is Menu.
 - The on-screen touch buttons hide while a controller or the keyboard is in use, and come back with a touch.
 - **Screen shake** can be switched off in More stuff (next to controller rumble).
-- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file). Play every level for a few seconds with 2 and 4 players: `node tools/sweep-levels.mjs`.
+- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file). Play every level for a few seconds with 2 and 4 players: `node tools/sweep-levels.mjs` (the looks take turns; `LOOK=orange` plays them all in that one).
 
 ## Looks
 
-- **Skins:** Orange (what you see first), Sunday Comics, 8-Bit Arcade and Fridge Crayon. Orange is storybook pixel art: every level has its own painted scene, with cats watching from the fence.
+- **Skins:** Orange (what you see first, and the one that comes up most), Sunday Comics, 8-Bit Arcade and Fridge Crayon. Orange is storybook pixel art, with painted scenes from backyard to outer space and other cats watching.
 - **Items:** pixel art or inked stickers.
 - **Fighters:** Orange the cat, or the classic stick fighters. Pick them under More stuff; they work in every skin.
 
 Skins and items also switch from the buttons in the header, any time.
 
-Orange art from [Hex Machine](https://github.com/jwildfire/hexmachine), MIT. The Orange skin's lettering and the cats on the fence are built from `tools/orange/` with `node tools/orange/build.mjs path/to/hexmachine`; its scenes are painted by code in `index.html`.
-
 ## Fighters, costumes and weapons
 
-Every fighter is Orange the orange tabby, in pixel art: he hangs from the crane by the scruff, struts, pounces, swipes, tumbles and dances. Red and Blue are told apart by their outline and bandana (Red's is plain, Blue's has spots). Body types: normal, big, baby, fat and monkey.
+Every fighter is Orange the orange tabby, in pixel art, unless you pick the classic stick fighters. He hangs from the crane by the scruff, struts, pounces, swipes, tumbles and dances. A punch that lands leaves big claw marks; a miss is just a swish. Red and Blue are told apart by their outline and bandana (Red's is plain, Blue's has spots). Body types: normal, big, baby, fat and monkey.
 
-Every fighter gets a random hat, face gear and back piece (capes, wings, jetpacks, tutus…). Weapon crates hand out random weird weapons: fish, frying pan, pool noodle, giant hammer, rubber chicken, plunger, baguette, foam sword, spring glove, giant lollipop, broom, tuba, magic wand, umbrella, leaf blower and pie launcher.
+Every fighter gets a random hat, face gear and back piece (capes, wings, jetpacks, tutus…). Weapon crates hand out random weird weapons: fish, frying pan, baseball bat, pool noodle, giant hammer, rubber chicken, plunger, baguette, foam sword, spring glove, giant lollipop, broom, tuba, magic wand, umbrella, leaf blower and pie launcher.
 
 ## How it was made
 
 Built with Claude (Opus 5.5) over a few evening sessions starting 2026-10-21. Designed with the kids.
 
-Orange art from Hex Machine (https://github.com/jwildfire/hexmachine), MIT. To change a pose or add a sheet: drop it in `tools/orange/src`, add a row in `tools/orange/poses.mjs`, and run `node tools/orange/build-cats.mjs --check` (Node only; `tmp/orange-check.png` shows every frame with its points marked).
+## The Orange art, and how to rebuild it
+
+Orange art from Hex Machine (https://github.com/jwildfire/hexmachine), MIT.
+
+The finished art is already inside `index.html`. Two scripts put it there; both need only Node, and run from this folder:
+
+- **The fighters:** `node tools/orange/build-cats.mjs`. The sheets are in `tools/orange/src`. To change a pose or add a sheet: drop it in there, add a row in `tools/orange/poses.mjs`, and run it with `--check` (`tmp/orange-check.png` then shows every frame with its points marked).
+- **The lettering and the cats who watch:** `node tools/orange/build.mjs path/to/hexmachine`, with the folder of a Hex Machine checkout. The letters are in `tools/orange/glyphs.txt`.
+
+With nothing changed, both leave `index.html` exactly as it was. The scenes behind the levels, the hats, the gear and the weapons are drawn by code in `index.html`.
