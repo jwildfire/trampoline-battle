@@ -3,7 +3,7 @@ import { small, tidy, rim, at, copy, RGB } from './art.mjs';
 import { POSES } from './poses.mjs';
 import { HEADS } from './heads.mjs';
 import { bodies } from './cut.mjs';
-import { writePNG } from './png.mjs';
+import { writePNG } from './png-indexed.mjs';
 export function checkSheet(out, S = 5, only = null) {
   const list = Object.entries(bodies()).filter(([k]) => !only || only.includes(k)), cw = 100, ch = 70, cols = Math.min(4, list.length), rows = Math.ceil(list.length / cols), W = cols * cw * S, H = rows * ch * S, o = new Uint8Array(W * H * 4);
   for (let i = 0; i < W * H; i++) { const x = (i % W) / S | 0, y = (i / W | 0) / S | 0; o.set(x % cw === 0 || y % ch === 0 ? [30, 30, 50, 255] : [96, 130, 176, 255], i * 4); }

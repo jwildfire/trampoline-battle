@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPNG } from './png.mjs';
+import { readPNG } from './png-indexed.mjs';
 
 export const DIR = path.dirname(fileURLToPath(import.meta.url));
 // 0 is see-through; the order is the order in the game's palette table

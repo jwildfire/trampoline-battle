@@ -1,5 +1,5 @@
 // Every body frame the game uses, in one table. To add a pose: drop orange-<sheet>.png and .frames.json into src/, add a
-// row here, run `node tools/orange/build.mjs --check` and look at the picture it makes. All points are in half-size pixels
+// row here, run `node tools/orange/build-cats.mjs --check` and look at the picture it makes. All points are in half-size pixels
 // of that sheet's own frame (one of these pixels is one pixel in the game).
 //   s      sheet:frame
 //   head   where the head turns (heads are separate pictures, see heads.mjs); `own: 1` keeps the head that is in the sheet

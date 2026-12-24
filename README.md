@@ -68,8 +68,12 @@ Both switch from the buttons in the header or in the menu, any time.
 
 ## Fighters, costumes and weapons
 
+Every fighter is Orange the orange tabby, in pixel art: he hangs from the crane by the scruff, struts, pounces, swipes, tumbles and dances. Red and Blue are told apart by their outline and bandana (Red's is plain, Blue's has spots). Body types: normal, big, baby, fat and monkey.
+
 Every fighter gets a random hat, face gear and back piece (capes, wings, jetpacks, tutus…). Weapon crates hand out random weird weapons: fish, frying pan, pool noodle, giant hammer, rubber chicken, plunger, baguette, foam sword, spring glove, giant lollipop, broom, tuba, magic wand, umbrella, leaf blower and pie launcher.
 
 ## How it was made
 
 Built with Claude (Opus 5.5) over a few evening sessions starting 2026-10-21. Designed with the kids.
+
+Orange art from Hex Machine (https://github.com/jwildfire/hexmachine), MIT. To change a pose or add a sheet: drop it in `tools/orange/src`, add a row in `tools/orange/poses.mjs`, and run `node tools/orange/build-cats.mjs --check` (Node only; `tmp/orange-check.png` shows every frame with its points marked).
