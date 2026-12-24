@@ -789,7 +789,8 @@ const LEVELS = [
 
 // ================= settings =================
 const settings = { names: ['Red', 'Blue'], mode: '2p', game: 'party', mini: 'random', level: 'random', rounds: 0, pileRounds: 0, target: 0, skin: 'orange', items: 'random', more: false, engine: 'bounce', v4: true, rumble: true, shake: true, four: false, fighters: 'orange' };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('tb3-settings') || '{}')); } catch (e) {}
+// saved before Orange came: shuffled skins were the default then, nobody's pick
+try { const old = JSON.parse(localStorage.getItem('tb3-settings') || '{}'); if (!old.fighters && old.skin === 'random') old.skin = 'orange'; Object.assign(settings, old); } catch (e) {}
 // new defaults: rounds are "you tell me" and everything else shuffles
 if (!settings.v4) Object.assign(settings, { v4: true, rounds: 0, pileRounds: 0, target: 0, skin: 'orange', items: 'random', mini: 'random', level: 'random' });
 // More stuff always starts closed: every visit begins with the one big button
