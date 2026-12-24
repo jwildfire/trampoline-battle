@@ -1,6 +1,6 @@
 // Rebuilds the Orange look's lettering and the background cats, and writes them into index.html between the "orange data" marks.
 // Run from the repo folder:  node tools/orange/build.mjs [folder of a Hex Machine checkout]
-// The cats come from Hex Machine (https://github.com/jwildfire/hexmachine, MIT); everything else in the look is drawn by code in index.html.
+// The cats who watch come from that checkout (credit: see the README); everything else in the look is drawn by code in index.html.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

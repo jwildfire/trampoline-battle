@@ -15,7 +15,7 @@ It works on desktop, iPad and phones (turn the phone sideways). The game is one 
 - **Climb:** up the tower, with wall jumps, ladders and lava.
 - **Whatever:** a random one of the three every round.
 
-**Just Bounce** starts a game with a random level, look and items every round. **More stuff** is for picking them yourself.
+**Just Bounce** starts a game with a random level and random items every round, in the look you have on (Orange until you pick another). **More stuff** is for picking them yourself.
 
 ## Modes
 
@@ -71,11 +71,11 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 
 ## Looks
 
-- **Skins:** Orange (what you see first, and the one that comes up most), Sunday Comics, 8-Bit Arcade and Fridge Crayon. Orange is storybook pixel art, with painted scenes from backyard to outer space and other cats watching.
+- **Skins:** Orange (what you see until you pick another), Sunday Comics, 8-Bit Arcade and Fridge Crayon, or Shuffle for a surprise every round. Orange is storybook pixel art, with painted scenes from backyard to outer space and other cats watching.
 - **Items:** pixel art or inked stickers.
 - **Fighters:** Orange the cat, or the classic stick fighters. Pick them under More stuff; they work in every skin.
 
-Skins and items also switch from the buttons in the header, any time.
+Skins and items also switch from the buttons in the header. In the Orange skin those hide while you play: pause to bring them back.
 
 ## Fighters, costumes and weapons
 
@@ -89,7 +89,7 @@ Built with Claude (Opus 5.5) over a few evening sessions starting 2026-10-21. De
 
 ## The Orange art, and how to rebuild it
 
-Orange art from Hex Machine (https://github.com/jwildfire/hexmachine), MIT.
+Orange the cat comes from Hex Machine (https://github.com/jwildfire/hexmachine), MIT. Eight of his poses here were drawn for this game in the same style and are not from there: knocked out, hang, startled, dive, swipe, recoil, climb and wheel.
 
 The finished art is already inside `index.html`. Two scripts put it there; both need only Node, and run from this folder:
 
