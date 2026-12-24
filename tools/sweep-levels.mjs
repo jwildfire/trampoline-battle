@@ -1,4 +1,5 @@
 // Plays every level for a few seconds with 2 and with 4 players and reports errors and broken physics (NaN).
+// The looks take turns; LOOK=orange (or comics, arcade, crayon) plays every level in that one.
 // Run from the repo folder:  node tools/sweep-levels.mjs [chromium firefox webkit]
 // Needs Playwright somewhere on disk; set PLAYWRIGHT_DIR to a folder whose node_modules has it
 // (default: ~/Documents/games/gameon). Nothing is installed.
@@ -31,15 +32,15 @@ async function sweep(engine, base) {
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto(base + '/index.html');
   await page.waitForFunction(() => window.__tb && window.__tb.G);
-  const out = await page.evaluate(() => {
-    const T = window.__tb, res = [], SK = ['comics', 'arcade', 'crayon'];
+  const out = await page.evaluate(only => {
+    const T = window.__tb, res = [], SK = ['orange', 'comics', 'arcade', 'crayon'];
     document.querySelector('#menu').hidden = true;
     const real = console.error; let last = null;
     console.error = (...a) => { last = String(a[0] && a[0].stack || a[0]); real(...a); };
     let n = 0;
     const run = (label, setup) => {
       last = null; let err = null;
-      T.settings.skin = SK[n++ % 3];
+      T.settings.skin = only || SK[n++ % SK.length];
       try {
         setup();
         // about 12 seconds of play, drawn every half second, with the computer at the controls
@@ -59,7 +60,7 @@ async function sweep(engine, base) {
     }
     console.error = real;
     return res;
-  });
+  }, process.env.LOOK || '');
   await browser.close();
   return { out, errs };
 }

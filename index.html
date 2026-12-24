@@ -464,13 +464,13 @@ body[data-skin="orange"] .field { gap: calc(var(--u) * 2); flex-basis: calc(var(
 body[data-skin="orange"] :is(#skinField, #toField) { flex-basis: 100%; }
 body[data-skin="orange"] :is(#skinSeg, #toSeg) button { flex: 1 1 auto; font-weight: 400; }
 body[data-skin="orange"] .go-row { gap: calc(var(--u) * 5) calc(var(--u) * 7); margin: calc(var(--u) * 6) calc(var(--u) * 2) 0; }
-body[data-skin="orange"] .go-row .note { flex: 1 1 calc(var(--u) * 100); }
+body[data-skin="orange"] .go-row .note { flex: 1 1 100%; }
 body[data-skin="orange"] .big { --f: #f7d25e; --hi: #fdeeac; --lo: #e2a93a; font: 400 calc(var(--u) * 20)/1 var(--display); padding: calc(var(--u) * 5) calc(var(--u) * 12) calc(var(--u) * 6); margin-bottom: calc(var(--u) * 6); }
-body[data-skin="orange"] #startBtn { flex: 1 1 100%; text-wrap: balance; }
+body[data-skin="orange"] #startBtn { flex: 1 1 0; min-width: 0; padding-inline: calc(var(--u) * 2); text-wrap: balance; }
 body[data-skin="orange"] .big:active { transform: translateY(calc(var(--u) * 2)); }
 body[data-skin="orange"] .big.alt { --f: #f5dcb6; --hi: #fdf3dd; --lo: #cfa06c; font: 700 calc(var(--u) * 10)/1.2 var(--ui); }
 body[data-skin="orange"] .big.party { --f: #e57fae; --hi: #f7b7cd; --lo: #b94e8a; font: 700 calc(var(--u) * 10)/1.2 var(--ui); }
-body[data-skin="orange"] .moreBtn { font: 700 calc(var(--u) * 10)/1.2 var(--ui); padding: calc(var(--u) * 4) calc(var(--u) * 7) calc(var(--u) * 5); }
+body[data-skin="orange"] .moreBtn { font: 400 calc(var(--u) * 10)/1.2 var(--ui); padding: calc(var(--u) * 6) calc(var(--u) * 5) calc(var(--u) * 7); margin-bottom: calc(var(--u) * 6); }
 body[data-skin="orange"] #moreStuff { border-top: calc(var(--u) * 1) dashed #cfa06c; margin-top: calc(var(--u) * 10); padding-top: calc(var(--u) * 8); }
 body[data-skin="orange"] .namein { font: 700 calc(var(--u) * 10)/1.2 var(--ui); padding: calc(var(--u) * 5) calc(var(--u) * 6) calc(var(--u) * 5) calc(var(--u) * 18); margin: var(--u); width: calc(100% - var(--u) * 2); --f: #ffffff; --hi: #e6c390; --lo: #ffffff; background: var(--f) linear-gradient(var(--c), var(--c)) no-repeat calc(var(--u) * 6) center / calc(var(--u) * 7) calc(var(--u) * 7); }
 body[data-skin="orange"] #name1 { --c: var(--red); } body[data-skin="orange"] #name2 { --c: var(--blue); }
@@ -529,9 +529,7 @@ body[data-skin="orange"] .pad .itm img { width: calc(var(--u) * 22); height: cal
   body[data-skin="orange"] .seg.games button { font-weight: 400; justify-content: center; padding: calc(var(--u) * 4) 0 calc(var(--u) * 5); }
   body[data-skin="orange"] .row { margin-bottom: calc(var(--u) * 4); }
   body[data-skin="orange"] .go-row { margin-top: calc(var(--u) * 6); gap: calc(var(--u) * 6); }
-  body[data-skin="orange"] #startBtn { flex: 1 1 0; white-space: nowrap; padding: calc(var(--u) * 5) 0 calc(var(--u) * 6); margin-bottom: calc(var(--u) * 4); }
-  body[data-skin="orange"] .moreBtn { font-weight: 400; padding-inline: calc(var(--u) * 5); }
-  body[data-skin="orange"] .go-row:has([aria-expanded="true"]) #startBtn { flex-basis: 100%; white-space: normal; }
+  body[data-skin="orange"] :is(#startBtn, #moreBtn) { margin-bottom: calc(var(--u) * 4); }
   body[data-skin="orange"] #hud { min-height: calc(var(--u) * 18); }
 }
 /* phone held upright: cats above, choices below */
@@ -2396,6 +2394,7 @@ const HZ = {
       if (layer !== 'front') return;
       const y = G.floorY;
       if (y >= GROUND) return;
+      if (ctx === vx) { oRise(y); return; }
       const g = ctx.createLinearGradient(0, y, 0, H);
       g.addColorStop(0, '#ffb02e'); g.addColorStop(.25, '#ff5a1f'); g.addColorStop(1, '#a8160a');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-20, H + 20);
@@ -3916,7 +3915,8 @@ function climbDraw(layer) {
   } else if (layer === 'front') {
     // warning arrows for things about to fall
     for (const w of C.warn) if (Math.sin(G.t * 24) > -.2) { ctx.fillStyle = '#ff3b3b'; tri(w.x - 14, cam.y + 14, w.x + 14, cam.y + 14, w.x, cam.y + 36); }
-    if (G.climbLava != null && G.climbLava < bot) {
+    if (ctx === vx && G.climbLava < bot && G.climbLava != null) oRise(G.climbLava);
+    else if (G.climbLava != null && G.climbLava < bot) {
       const y = G.climbLava, g = ctx.createLinearGradient(0, y, 0, y + 200);
       g.addColorStop(0, '#ffb02e'); g.addColorStop(.3, '#ff5a1f'); g.addColorStop(1, '#a8160a');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-50, bot + 400);
@@ -6284,15 +6284,16 @@ MINIS.push({
   draw(layer) {
     const T = G.xa_tor; if (!T) return;
     if (layer === 'back') {
-      ctx.fillStyle = 'rgba(40,45,70,.45)';
-      for (let i = 0; i < 6; i++) { const x = ((i * 190 + G.t * 12) % (W + 200)) - 100; ctx.beginPath(); ctx.ellipse(x, 40 + (i % 3) * 18, 120, 34, 0, 0, Math.PI * 2); ctx.fill(); }
+      if (ctx !== vx) { ctx.fillStyle = 'rgba(40,45,70,.45)';
+      for (let i = 0; i < 6; i++) { const x = ((i * 190 + G.t * 12) % (W + 200)) - 100; ctx.beginPath(); ctx.ellipse(x, 40 + (i % 3) * 18, 120, 34, 0, 0, Math.PI * 2); ctx.fill(); } }
       if (T.bolt) { ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 4; ctx.beginPath(); let x = T.bolt.x; ctx.moveTo(x, 0); for (let y = 30; y < 300; y += 30) { x += rand(-25, 25); ctx.lineTo(x, y); } ctx.stroke(); }
-      ctx.fillStyle = '#4a6b35'; ctx.fillRect(-20, GROUND - 40, W + 40, 40);
-      for (let x = 10; x < W; x += 90) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x, GROUND - 40, 6, 40); }
+      if (ctx !== vx) { ctx.fillStyle = '#4a6b35'; ctx.fillRect(-20, GROUND - 40, W + 40, 40);
+      for (let x = 10; x < W; x += 90) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x, GROUND - 40, 6, 40); } }
       for (const o of T.list) {
         // the funnel: wobbly stacked rings, wide at the top
         const top = 20, bot = GROUND;
-        for (let i = 0; i <= 30; i++) {
+        if (ctx === vx) oTwister(o.x, -90, bot, 124, 22, 22);
+        else for (let i = 0; i <= 30; i++) {
           const k = i / 30, y = top + (bot - top) * k, w = 110 * (1 - k) + 22, off = Math.sin(G.t * 5 + i * .35) * (10 + 18 * k);
           ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(o.x + off, y, w + 3, 14, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = i % 3 === 0 ? '#9d9bb0' : i % 3 === 1 ? '#c4c2d4' : '#e2e0ec'; ctx.beginPath(); ctx.ellipse(o.x + off, y, w, 11, 0, 0, Math.PI * 2); ctx.fill();
@@ -6302,6 +6303,7 @@ MINIS.push({
           ctx.save(); ctx.translate(o.x + Math.cos(a) * w * .8, y + Math.sin(a) * 6); ctx.rotate(a); drawSprite(ctx, i === 1 ? 'chicken' : 'cow', 0, i === 1 ? 22 : 34); ctx.restore();
         }
       }
+      if (ctx === vx) oStorm();
     } else if (layer === 'front') {
       ctx.strokeStyle = 'rgba(200,215,255,.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
       for (const [x, y] of T.rain) { ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 18); }
@@ -12079,6 +12081,7 @@ MINIS.push({
       }
     } else if (layer === 'front' && G.floorY < GROUND) {
       const y = G.floorY;
+      if (ctx === vx) { oRise(y, true); return; }
       ctx.globalAlpha = .85; ctx.fillStyle = '#2a8fd6'; ctx.beginPath(); ctx.moveTo(-20, H + 20);
       for (let x = -20; x <= W + 20; x += 20) ctx.lineTo(x, y + Math.sin(x / 50 + G.t * 2) * 5);
       ctx.lineTo(W + 20, H + 20); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
@@ -17845,6 +17848,7 @@ const OP = {
   T: ['#1f4450', '#2c6a6a', '#459381', '#77bb99', '#aedabb', '#dcf0d9'], // cool greens
   B: ['#161f3f', '#21356b', '#2f66c8', '#4a90dc', '#83bff0', '#bfe0f5', '#e4f4fa'],
   V: ['#231b44', '#3a2d6d', '#5d4a9c', '#8a75cc', '#b9a6e8', '#dfd3f6'],
+  L: ['#e8ebf3'], // so a light gray never turns pink
   S: ['#353850', '#565a77', '#7f849f', '#a9aec3', '#d0d4e0', '#ffffff'],
 };
 const oC = h => (0xff000000 | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16)) >>> 0;
@@ -18023,11 +18027,12 @@ vx.measureText = function (t) {
 // Every item's grid is smoothed up to 8 times its size, turned, then boiled down to exactly the pixels it needs, with a fresh
 // one-pixel outline and light from above. So a banana spins without breaking up, and every item has the same pixel size.
 const oSpr = new Map(), oBig = new Map();
+const OFUR = { b: OP.K[4], B: OP.K[2], n: OP.K[6] }; // brown animals stay brown: only the cats are orange
 function oBigGrid(name, frame) {
   const key = name + frame; let g = oBig.get(key); if (g) return g;
   const rows = SPRITES[name][frame % SPRITES[name].length], h = rows.length + 2, w = Math.max(...rows.map(r => r.length)) + 2;
   let a = new Uint8Array(w * h), W = w, H = h;
-  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') a[(y + 1) * w + x + 1] = r[x] === 'k' ? 1 : oIdx(oC(PAL[r[x]] || INK)) + 1; });
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') a[(y + 1) * w + x + 1] = r[x] === 'k' ? 1 : oIdx(oC(OFUR[r[x]] || PAL[r[x]] || INK)) + 1; });
   for (let n = 0; n < 3; n++) {
     const b = new Uint8Array(W * H * 4), q = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : a[y * W + x];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -19123,6 +19128,55 @@ function oRail() {
     }
   });
 }
+// lava or water that climbs the screen, from one window edge to the other. y: the surface, in game units
+function oRise(y, sea) {
+  oPx((X, Y, z) => {
+    const w = OW.w + 24, h = Math.max(8, OW.h + 8), top = Y(y), { R, Y: Yl, V, B } = OQ, still = Math.round(Math.sin(G.t * .5) * 8) - 12;
+    const art = oKeep(`rise${sea ? 1 : 0}|${w}|${h}`, () => {
+      const P = new OPaint(w, h, true);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const n = oN(i / 16 + oN(i / 9, j / 6, 2) * 2, j / 6, 9), deep = Math.min(.3, j / 420);
+        P.s(i, j, sea ? (j < 2 ? B[6] : j < 4 ? B[5] : n - deep > .62 ? B[4] : n < .3 + deep ? B[2] : B[3])
+          : j === 0 ? OQ.K[0] : j === 1 ? Yl[3] : j < 4 ? Yl[2] : j < 6 ? R[3] : n + deep > .78 ? R[0] : n + deep > .5 ? R[1] : n + deep > .3 ? R[2] : R[3]);
+      }
+      return P.out();
+    });
+    if (sea) ctx.globalAlpha = .85;
+    // the surface rolls in whole-pixel steps
+    const at = x => Math.round((Math.sin(x / 38 + G.t * 2.4) + Math.sin(x / 17 - G.t * 1.7) * .4) * 3);
+    for (let x = 0, a = at(0); x < OW.w;) { let e = x + 1, b = a; while (e < OW.w && (b = at(e)) === a) e++; ctx.drawImage(art, x - still, 0, e - x, h, x, top + a, e - x, h); x = e; a = b; }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 22; i++) {
+      const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = Math.round(oH(i, Math.floor(q)) * OW.w), r = Math.round(1 + f * 4), yy = top + at(x) + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
+      if (sea) oF(OP.B[5], x, yy, 2 + (i & 3), 1);
+      else if (f < .7) { oF(OP.Y[2], x - r, yy - r, r * 2, r + 1); oF(OP.Y[3], x - r + 1, yy - r, 1, 1); }
+      else for (const [dx, dy] of [[-r - 2, -r - 2], [r + 1, -r - 3], [0, -r - 5]]) oF(OP.Y[2], x + dx, yy + dy - Math.round((f - .7) * 10), 1, 1);
+    }
+  });
+}
+// a twister, painted fresh every frame. Places and half widths in game units, top to bottom.
+function oTwister(cx, y0, y1, w0, w1, sway) {
+  oPx((X, Y, z) => {
+    const h = Math.max(6, Y(y1) - Y(y0)), a = z(w0), b = z(w1), sw = z(sway), hw = a + sw + 3, w = hw * 2, S = OQ.S, I = OQ.K[0], t = G.t;
+    const K = oKeep(`twist${w}|${h}`, () => { const P = new OPaint(w, h, true), c = document.createElement('canvas'); c.width = w; c.height = h; return { P, c, i: new ImageData(new Uint8ClampedArray(P.d.buffer), w, h) }; }), d = K.P.d;
+    d.fill(0);
+    for (let j = 0; j < h; j++) {
+      const k = j / h, r = Math.max(2, a * (1 - k) ** 1.35 + b), m = hw + Math.round(Math.sin(t * 5 + k * 10) * sw * (.35 + .65 * k)), L = Math.max(0, Math.round(m - r)), R = Math.min(w - 1, Math.round(m + r));
+      for (let i = L; i <= R; i++) {
+        if (i === L || i === R || j === h - 1) { d[j * w + i] = I; continue; }
+        const u = (i - m) / r, f = j + Math.sqrt(Math.max(0, 1 - u * u)) * Math.max(2, r * .16), v = f / Math.max(5, r * .34) + u * .5 - t * 3, q = v - Math.floor(v), n = oN(u * 4 - t * 7, f / 5, 5);
+        d[j * w + i] = S[clamp((q < .16 ? 1 : q < .42 ? 2 : q < .8 ? 3 : 4) + (u < -.4 ? 1 : u > .5 ? -1 : 0) + (n > .8 ? 1 : 0), 1, 5)];
+      }
+    }
+    K.c.getContext('2d').putImageData(K.i, 0, 0); ctx.drawImage(K.c, X(cx) - hw, Y(y0));
+    // dust kicked up around the foot
+    for (let i = 0; i < 9; i++) { const f = (t * 1.6 + i * .37) % 1, s = i & 1 ? 1 : -1, r = Math.max(1, Math.round(b * (.5 - f * .35))), x = X(cx) + Math.round(s * (b * .4 + f * b * 2.4)), y = Y(y1) - r - Math.round(f * b * .6); oF(OP.S[i % 3 ? 3 : 4], x - r, y - r + 1, r * 2, r * 2 - 1); oF(OP.S[4], x - r + 1, y - r, Math.max(1, r * 2 - 2), 1); }
+  });
+}
+// low storm clouds rolling along the top of the window
+function oStorm() {
+  oPx(() => { for (const [c, dy, sp, o] of [[OP.S[1], 10, 9, 0], [OP.S[0], 0, 15, 50]]) for (let i = -2; i < OW.w / 22 + 3; i++) { const s = Math.round(G.t * sp) + o, x = i * 22 + s % 22, q = i - Math.floor(s / 22), r = 17 + Math.round(oH(q, 4) * 13); for (let j = -dy; j <= r; j++) { const e = Math.round(Math.sqrt(r * r - j * j)); if (e) oF(c, x - e, dy + j, e * 2, 1); } } });
+}
 // ---- score strip, banners and the pause screen ----
 const OHEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
 function oBox(x, y, w, h, fill, lo) { oF(OP.K[0], x + 2, y, w - 4, h); oF(OP.K[0], x, y + 2, w, h - 4); oF(OP.K[0], x + 1, y + 1, w - 2, h - 2); oF(fill, x + 2, y + 1, w - 4, h - 3); oF(fill, x + 1, y + 2, w - 2, h - 5); if (lo) oF(lo, x + 2, y + h - 4, w - 4, 2); }
@@ -19188,7 +19242,7 @@ function oTitleLife(dt) {
     const p = r.p.pelvis;
     if (p.y > b.y + 70 || Math.abs(p.x - mid) > half + 60) { if ((r.oOut = (r.oOut || 0) + dt) > 1.1) { const { team, kind } = r; removeRag(r); makeRag(team, kind, mid + rand(-.5, .5) * half, b.y - 330, 'stand'); } continue; }
     r.oOut = 0;
-    if (r.touch && (r.oHop = (r.oHop || rand(.05, .5)) - dt) <= 0) { r.oHop = rand(.08, .55); const d = Math.sign(mid - p.x) || 1, home = Math.abs(p.x - mid) > half * .55; pushBody(r, (home ? d : rand(-1, 1)) * rand(40, 130), -rand(430, 760) * r.def.hop); if (home) r.face = d; }
+    if (r.touch && (r.oHop = (r.oHop || rand(.05, .5)) - dt) <= 0) { r.oHop = rand(.08, .55); const d = Math.sign(mid - p.x) || 1, home = Math.abs(p.x - mid) > half * .55; pushBody(r, (home ? d : rand(-1, 1)) * rand(40, 130), -(Math.random() < .12 ? 800 : rand(360, 620)) * r.def.hop); if (home) r.face = d; }
   }
 }
 // the name of the game, letter by letter, with a cat asleep on it
@@ -19208,7 +19262,7 @@ function oLogo() {
   };
   const y1 = top + lv * 5, y2 = y1 + lv * 10 + 3, L2 = row(A, y1, OP.R[2], 0) && row(B, y2, OP.B[2], 5);
   // another one sits on the panel, when there is room above it
-  if (!OW.pt || t - OW.pt[2] > .5) { const q = $('#menu .panel').getBoundingClientRect(), m = Math.min($('#lvlName').getBoundingClientRect().left, $('.looks').getBoundingClientRect().left || 1e4); OW.pt = [q.right, q.top - 3 * OW.u, t, !OW.tall && q.right < m]; }
+  if (!OW.pt || t - OW.pt[2] > .1) { const q = $('#menu .panel').getBoundingClientRect(), m = Math.min($('#lvlName').getBoundingClientRect().left, $('.looks').getBoundingClientRect().left || 1e4); OW.pt = [q.right, q.top - 3 * OW.u, t, !OW.tall && q.right < m]; }
   if (OW.pt[3] && OW.pt[1] * pr > 62) { const k = oCat((t * .3) % 1 > .94 ? 'sitBlink' : (t * .11) % 1 > .6 ? 'sitTail' : 'sit', 'tux', 56, 0); ctx.drawImage(k, Math.round(OW.pt[0] * pr) - k.width - 26, Math.round(OW.pt[1] * pr) - k.height + 2); }
   const c = oCat((t * .4) % 1 > .92 ? 'napEar' : 'nap', 'gray', Math.min(66, lv * 11), 0), q = L2[1]; ctx.drawImage(c, q[1] - (c.width >> 2), y1 - lv - c.height + (c.height >> 3) + 0);
   ctx.restore();
@@ -20091,6 +20145,7 @@ function drawItem(it) {
   }
   if (it.kind === 'crate') { ctx.globalAlpha = .45 + .3 * Math.sin(G.t * 6); circle(0, 0, p.r + 10, '#ffe066'); ctx.globalAlpha = 1; }
   if (it.kind === 'tornado') {
+    if (ctx === vx) { oTwister(0, -40, 26, 27, 5, 4); ctx.restore(); return; }
     // draw the funnel row by row so it wobbles
     const img = SPR.tornado[0], k = 64 / img.height;
     ctx.imageSmoothingEnabled = false;

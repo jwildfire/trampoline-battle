@@ -61,10 +61,13 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 
 ## Looks
 
-- **Skins:** Sunday Comics (default), 8-Bit Arcade and Fridge Crayon.
+- **Skins:** Orange (what you see first), Sunday Comics, 8-Bit Arcade and Fridge Crayon. Orange is storybook pixel art: every level has its own painted scene, with cats watching from the fence.
 - **Items:** pixel art or inked stickers.
+- **Fighters:** Orange the cat, or the classic stick fighters. Pick them under More stuff; they work in every skin.
 
-Both switch from the buttons in the header or in the menu, any time.
+Skins and items also switch from the buttons in the header, any time.
+
+Orange art from [Hex Machine](https://github.com/jwildfire/hexmachine), MIT. The Orange skin's lettering and the cats on the fence are built from `tools/orange/` with `node tools/orange/build.mjs path/to/hexmachine`; its scenes are painted by code in `index.html`.
 
 ## Fighters, costumes and weapons
 
