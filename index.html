@@ -6161,7 +6161,7 @@ MINIS.push({
       for (let y = 0; y < 330; y += 40) for (let x = 0; x < W; x += 40) { ctx.fillStyle = ((x + y) / 40) % 2 ? '#fff6e6' : '#ffe1b0'; ctx.fillRect(x, y, 40, 40); }
       ctx.fillStyle = '#c98b52'; ctx.fillRect(-20, 330, W + 40, GROUND - 330);
       ctx.fillStyle = INK; ctx.fillRect(-20, 326, W + 40, 6);
-      for (const x of [60, 840]) { xa_rrect(x, 200, 70, 90, 8, '#cfeeff'); ctx.fillStyle = INK; ctx.fillRect(x + 33, 200, 4, 90); ctx.fillRect(x, 243, 70, 4); }
+      if (ctx !== vx) for (const x of [60, 840]) { xa_rrect(x, 200, 70, 90, 8, '#cfeeff'); ctx.fillStyle = INK; ctx.fillRect(x + 33, 200, 4, 90); ctx.fillRect(x, 243, 70, 4); }
     } else if (layer === 'bed') {
       // the machine under the lid: glass box full of popcorn, glowing hotter with heat
       const x0 = b.x1 - 30, w = b.x2 - b.x1 + 60, top = b.y + 20;
@@ -7177,6 +7177,7 @@ MINIS.push({
       beds.forEach((b, i) => {
         const lit = K.lit === i && K.litT > 0;
         xa_rrect(b.x1 - 8, b.y + 19, b.x2 - b.x1 + 16, 92, 8, lit ? '#fff6c2' : '#ffffff', 3);
+        if (ctx === vx) { ctx.fillStyle = lit ? OP.Y[2] : OP.S[4]; ctx.fillRect(b.x2 + 1, b.y + 24, 7, 64); ctx.fillRect(b.x1 - 8, b.y + 78, b.x2 - b.x1 + 16, 7); ctx.fillStyle = lit ? OP.Y[1] : OP.S[3]; ctx.fillRect(b.x1 - 8, b.y + 85, b.x2 - b.x1 + 16, 3); }
         ctx.fillStyle = XA_KEYCOL[i]; ctx.fillRect(b.x1 - 8, b.y + 88, b.x2 - b.x1 + 16, 23);
         xa_text(XA_NAMES[i], xa_mid(b), b.y + 100, 15, '#ffffff');
         if (i < 7 && i !== 2 && i !== 6) xa_rrect(b.x2 + 3, b.y + 14, 24, 56, 4, '#2a2838', 3);
@@ -7650,7 +7651,7 @@ MINIS.push({
     const V = G.xb_vn; if (!V) return;
     if (layer === 'back') {
       // leafy branches along the top, vines hanging from them
-      if (ctx === vx) oStill('leaves', () => { for (let x = -440; x < W + 440; x += 70) xb_blob([[x, -6, 40], [x + 35, 10, 30]], '#2f9a4a'); });
+      if (ctx === vx) oStill('leaves', oCanopy);
       else for (let x = -20; x < W + 40; x += 70) xb_blob([[x, -6, 40], [x + 35, 10, 30]], '#2f9a4a');
       for (const v of V.vines) {
         const end = v.r ? { x: v.r.p.head.x, y: v.r.p.head.y } : xb_vineTip(v);
@@ -7670,7 +7671,7 @@ MINIS.push({
         xb_blob(pts, '#2f9a4a');
         for (let x = b.x1 - 20; x <= b.x2 + 20; x += 38) circle(x - 8, b.y + 40, 7, '#5ccf4a');
       } };
-      if (ctx === vx) oStill('trees' + beds.map(b => [b.x1, b.x2, b.y].map(Math.round)), trees); else trees();
+      if (ctx === vx) oStill('trees' + beds.map(b => [b.x1, b.x2, b.y].map(Math.round)), () => { for (const b of beds) oHedge(b, G.floorY); }); else trees();
       // banana flag
       const fx0 = 922, fy = 400;
       ctx.fillStyle = INK; ctx.fillRect(fx0 - 4, fy - 112, 8, 112); ctx.fillStyle = '#8a5a2b'; ctx.fillRect(fx0 - 2, fy - 110, 4, 110);
@@ -7682,6 +7683,7 @@ MINIS.push({
       xb_water(G.floorY, '#3aa0e0', '#155a96');
       for (const c of V.crocs) {
         const y = G.floorY + 6, s = c.snap > 0 ? Math.abs(Math.sin(c.snap * 14)) : 0;
+        if (ctx === vx) { oCroc(c.x, y, c.d, s); continue; }
         ctx.save(); ctx.translate(c.x, y); ctx.scale(c.d, 1);
         ctx.fillStyle = INK; roundRect(-40, -12, 80, 18, 8); ctx.fill(); ctx.fillStyle = '#4cbb47'; roundRect(-37, -9, 74, 12, 6); ctx.fill();
         ctx.save(); ctx.translate(30, -4); ctx.rotate(-s * .6); ctx.fillStyle = INK; roundRect(-4, -8, 34, 10, 4); ctx.fill(); ctx.fillStyle = '#5ccf4a'; roundRect(-2, -6, 30, 6, 3); ctx.fill(); ctx.restore();
@@ -7980,7 +7982,7 @@ MINIS.push({
         const b = f.b; if (b.off) continue;
         const y0 = b.y + 17, y1 = G.floorY + 18;
         ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(b.x1 - 38, y0 - 3); ctx.lineTo(b.x2 + 38, y0 - 3); ctx.lineTo(b.x2 + 14, y1); ctx.lineTo(b.x1 - 14, y1); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#eaf7ff'; ctx.beginPath(); ctx.moveTo(b.x1 - 34, y0); ctx.lineTo(b.x2 + 34, y0); ctx.lineTo(b.x2 + 11, y1); ctx.lineTo(b.x1 - 11, y1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = oTex('ice', '#eaf7ff', b.x1, y0); ctx.beginPath(); ctx.moveTo(b.x1 - 34, y0); ctx.lineTo(b.x2 + 34, y0); ctx.lineTo(b.x2 + 11, y1); ctx.lineTo(b.x1 - 11, y1); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#b7e2ff'; ctx.fillRect(b.x1 - 30, y0 + 10, b.x2 - b.x1 + 60, 6); ctx.fillStyle = 'rgba(159,214,255,.5)'; ctx.fillRect(b.x1 - 20, y0 + 40, b.x2 - b.x1 + 40, 8);
         if (f.crack > 0) {
           ctx.strokeStyle = INK; ctx.lineWidth = 3; const m = xb_mid(b); ctx.beginPath(); ctx.moveTo(m, y0); ctx.lineTo(m - 8, y0 + 10); ctx.lineTo(m + 6, y0 + 20); ctx.lineTo(m - 4, y1); ctx.stroke();
@@ -8737,9 +8739,11 @@ MINIS.push({
       // a living room
       ctx.fillStyle = '#f7d9b5'; ctx.fillRect(-20, -20, W + 40, GROUND + 20);
       ctx.fillStyle = 'rgba(255,255,255,.35)'; for (let x = 0; x < W; x += 60) ctx.fillRect(x, 0, 30, GROUND);
+      if (ctx !== vx) {
       ctx.fillStyle = INK; roundRect(60, 90, 150, 110, 8); ctx.fill(); ctx.fillStyle = '#9fd6ff'; roundRect(65, 95, 140, 100, 6); ctx.fill();
       ctx.fillStyle = INK; ctx.fillRect(132, 95, 6, 100); ctx.fillRect(65, 142, 140, 6);
       ctx.fillStyle = INK; roundRect(740, 300, 170, 90, 18); ctx.fill(); ctx.fillStyle = '#ff8a5c'; roundRect(744, 304, 162, 82, 15); ctx.fill();
+      }
       ctx.fillStyle = INK; roundRect(380, 70, 200, 120, 6); ctx.fill(); ctx.fillStyle = '#ffd23f'; roundRect(386, 76, 188, 108, 4); ctx.fill();
       xb_txt('CLEAN', 480, 115, 22, '#ff4fd8'); xb_txt('YOUR ROOM', 480, 150, 16, '#2f6fe0');
       ctx.fillStyle = INK; ctx.fillRect(-20, GROUND - 26, W + 40, 6);
@@ -8980,8 +8984,10 @@ MINIS.push({
     const S = G.xb_gh; if (!S) return;
     if (layer === 'back') {
       if (ctx !== vx) { circle(800, 100, 50, INK); circle(800, 100, 46, '#fff3a6'); circle(785, 90, 9, '#f0e08a'); }
+      if (ctx !== vx) {
       ctx.fillStyle = '#1a1433'; ctx.fillRect(40, 300, 170, 260); tri(30, 304, 125, 220, 220, 304); ctx.fillRect(150, 240, 26, 50);
       ctx.fillStyle = '#ffd23f'; for (const [x, y] of [[70, 330], [150, 330], [70, 400], [150, 400]]) ctx.fillRect(x, y, 22, 26);
+      }
       for (const [x, y] of [[320, 60], [610, 140], [130, 160], [900, 230]]) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x - 5, y - 6, x, y); ctx.quadraticCurveTo(x + 5, y - 6, x + 10, y); ctx.stroke(); }
       for (const [x, y, r, ph] of stars) if (y < 300) { ctx.globalAlpha = .3 + .5 * Math.abs(Math.sin(G.t + ph)); ctx.fillStyle = '#fff'; ctx.fillRect(x, y, r, r); }
       ctx.globalAlpha = 1;
@@ -10527,6 +10533,7 @@ MINIS.push({
       for (const x of [120, 400, 640]) { ctx.fillStyle = '#2a2140'; tri(x - 14, 40, x + 14, 40, x, 110 + (x % 40)); }
       // the giant: a huge head resting behind the gold trampoline
       const gx = 900, gy = 300, open = S.state === 'awake' ? 1 : S.state === 'peek' ? .35 : 0;
+      if (ctx === vx) oGiant(gx, gy, open, S.state === 'sleep' ? .5 + Math.sin(G.t * 2) * .5 : null); else {
       ctx.beginPath(); ctx.ellipse(gx + 20, gy + 160, 150, 120, 0, 0, Math.PI * 2); xc_fill('#5a7a9a', 4);
       ctx.beginPath(); ctx.ellipse(gx, gy, 110, 125, 0, 0, Math.PI * 2); xc_fill('#e8b68a', 4);
       ctx.beginPath(); ctx.ellipse(gx - 10, gy - 110, 100, 40, 0, Math.PI, 0); xc_fill('#7a4d2a', 4);
@@ -10537,6 +10544,7 @@ MINIS.push({
       }
       ctx.beginPath(); ctx.ellipse(gx - 24, gy + 18, 18, 14, 0, 0, Math.PI * 2); xc_fill('#d99a6a', 3);
       ctx.beginPath(); ctx.ellipse(gx - 20, gy + 62, 30, S.state === 'sleep' ? 10 + Math.sin(G.t * 2) * 4 : 6, 0, 0, Math.PI * 2); xc_fill('#7a2a2a', 3);
+      }
       if (S.state === 'sleep') for (let i = 0; i < 3; i++) { const ph = (G.t * .5 + i / 3) % 1; ctx.globalAlpha = 1 - ph; xc_text('Z', gx - 120 - ph * 60, gy - 60 - ph * 120, 16 + i * 6, '#b8b2e6'); ctx.globalAlpha = 1; }
     } else if (layer === 'front') {
       const txt = S.state === 'sleep' ? 'SNORE... GO GO GO!' : S.state === 'peek' ? 'HE\'S WAKING... LET GO!' : 'FREEZE!';
@@ -10960,7 +10968,7 @@ MINIS.push({
       ctx.strokeStyle = 'rgba(200,170,130,.4)'; ctx.lineWidth = 2;
       for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 300); ctx.stroke(); }
       for (let y = 0; y < 300; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      ctx.fillStyle = INK; roundRect(60, 60, 170, 130, 10); ctx.fill(); ctx.fillStyle = '#7ec8ff'; roundRect(66, 66, 158, 118, 6); ctx.fill(); ctx.fillStyle = INK; ctx.fillRect(142, 66, 6, 118); ctx.fillRect(66, 122, 158, 6);
+      if (ctx !== vx) { ctx.fillStyle = INK; roundRect(60, 60, 170, 130, 10); ctx.fill(); ctx.fillStyle = '#7ec8ff'; roundRect(66, 66, 158, 118, 6); ctx.fill(); ctx.fillStyle = INK; ctx.fillRect(142, 66, 6, 118); ctx.fillRect(66, 122, 158, 6); }
       ctx.fillStyle = INK; ctx.fillRect(-20, 300, W + 40, GROUND - 300); ctx.fillStyle = '#8b93a7'; ctx.fillRect(-20, 304, W + 40, GROUND - 304);
       for (let x = 60; x < W; x += 140) { circle(x, 340, 16, INK); circle(x, 340, 12, '#ffffff'); ctx.fillStyle = INK; ctx.fillRect(x - 2, 328, 4, 12); }
       ctx.fillStyle = '#3a3a4a'; ctx.fillRect(-20, 380, W + 40, GROUND - 380);
@@ -11576,9 +11584,9 @@ MINIS.push({
   draw(layer) {
     const S = G.xd_tb; if (!S || layer !== 'back') return;
     // the inside of a cardboard toy box
-    ctx.fillStyle = '#e0a45c'; ctx.fillRect(0, 0, 70, GROUND); ctx.fillRect(W - 70, 0, 70, GROUND);
+    if (ctx !== vx) { ctx.fillStyle = '#e0a45c'; ctx.fillRect(0, 0, 70, GROUND); ctx.fillRect(W - 70, 0, 70, GROUND);
     ctx.fillStyle = INK; ctx.fillRect(68, 0, 4, GROUND); ctx.fillRect(W - 72, 0, 4, GROUND);
-    ctx.fillStyle = 'rgba(160,100,40,.35)'; ctx.fillRect(0, 0, 30, GROUND); ctx.fillRect(W - 30, 0, 30, GROUND);
+    ctx.fillStyle = 'rgba(160,100,40,.35)'; ctx.fillRect(0, 0, 30, GROUND); ctx.fillRect(W - 30, 0, 30, GROUND); }
     for (const [x, y, s, c] of [[140, 110, 22, '#ff5a7a'], [820, 140, 18, '#6ad1ff'], [300, 70, 14, '#5ee08a'], [660, 90, 16, '#9b6bff'], [760, 320, 12, '#ffd23f'], [190, 300, 14, '#6ad1ff']]) xd_star(x, y, s, c);
     // big alphabet blocks and a ball in the background
     for (const [x, l, c] of [[110, 'A', '#e53935'], [175, 'B', '#2f6fe0'], [142, 'C', '#3fbf5f']]) {
@@ -11656,7 +11664,7 @@ MINIS.push({
     if (layer === 'back') {
       if (ctx !== vx) { circle(480, 250, 90, 'rgba(255,240,180,.5)'); circle(480, 250, 66, '#fff1a8'); }
       ctx.fillStyle = '#d27a42';
-      for (const [x, w, h] of [[60, 200, 150], [800, 260, 190], [330, 150, 90]]) { ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - 3, GROUND - h - 3, w + 6, h + 3); ctx.fillStyle = '#d27a42'; ctx.fillRect(x - w / 2, GROUND - h, w, h); ctx.fillStyle = '#b05f30'; ctx.fillRect(x - w / 2, GROUND - h, w, 12); }
+      if (ctx !== vx) for (const [x, w, h] of [[60, 200, 150], [800, 260, 190], [330, 150, 90]]) { ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - 3, GROUND - h - 3, w + 6, h + 3); ctx.fillStyle = '#d27a42'; ctx.fillRect(x - w / 2, GROUND - h, w, h); ctx.fillStyle = '#b05f30'; ctx.fillRect(x - w / 2, GROUND - h, w, 12); }
       for (const [x, s] of [[40, 64], [930, 74], [470, 46]]) xd_spr('xd_cactus', x, GROUND - s / 2, s);
       // the sign
       xd_line(480, 160, 480, 400, '#8a5a2b', 10);
@@ -11713,11 +11721,11 @@ MINIS.push({
     if (layer === 'back') {
       drawSun(860, 80, 30); drawClouds(4);
       // far hills and the castle wall behind
-      ctx.fillStyle = '#7cc26a'; ctx.beginPath(); ctx.ellipse(160, GROUND, 260, 120, 0, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.ellipse(820, GROUND, 280, 140, 0, Math.PI, 0); ctx.fill();
+      if (ctx !== vx) { ctx.fillStyle = '#7cc26a'; ctx.beginPath(); ctx.ellipse(160, GROUND, 260, 120, 0, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.ellipse(820, GROUND, 280, 140, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#b9c1d0'; ctx.fillRect(250, 420, 460, GROUND - 420);
       for (let x = 250; x < 710; x += 40) ctx.fillRect(x, 404, 24, 18);
       ctx.strokeStyle = 'rgba(22,19,44,.25)'; ctx.lineWidth = 2;
-      for (let y = 440; y < GROUND; y += 24) { ctx.beginPath(); ctx.moveTo(250, y); ctx.lineTo(710, y); ctx.stroke(); }
+      for (let y = 440; y < GROUND; y += 24) { ctx.beginPath(); ctx.moveTo(250, y); ctx.lineTo(710, y); ctx.stroke(); } }
     } else if (layer === 'bed') {
       // the tower, drawn over the top trampoline's jets
       const top = beds[4], x0 = 418, w = 124, y0 = top.y + 16;
@@ -11987,7 +11995,7 @@ MINIS.push({
       for (let i = 0; i < 40; i++) { const x = (i * 211) % W, y = (i * 97) % 420; ctx.globalAlpha = .4 + .6 * Math.abs(Math.sin(G.t + i)); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 2, 2); }
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#141230';
-      for (const [x, h] of [[30, 260], [120, 200], [880, 240], [940, 300]]) { ctx.beginPath(); ctx.moveTo(x - 40, GROUND); ctx.lineTo(x, GROUND - h); ctx.lineTo(x + 40, GROUND); ctx.fill(); }
+      if (ctx !== vx) for (const [x, h] of [[30, 260], [120, 200], [880, 240], [940, 300]]) { ctx.beginPath(); ctx.moveTo(x - 40, GROUND); ctx.lineTo(x, GROUND - h); ctx.lineTo(x + 40, GROUND); ctx.fill(); }
       // a big spiderweb in the corner and a spider on its thread
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
       for (let i = 0; i < 7; i++) { const a = Math.PI / 2 * i / 6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 200, Math.sin(a) * 200); ctx.stroke(); }
@@ -12436,9 +12444,9 @@ MINIS.push({
     if (layer === 'back') {
       for (const bl of S.bales.slice().sort((a, b) => b.row - a.row)) {
         const x = bl.x - 40, y = bl.y - 25;
-        xd_box(x, y, 80, 50, '#f0c64a', 6);
+        xd_box(x, y, 80, 50, oTex('hay', '#f0c64a', x, y), 6);
         ctx.strokeStyle = '#c9952a'; ctx.lineWidth = 2;
-        for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(x + 6 + i * 13, y + 6); ctx.lineTo(x + 10 + i * 13, y + 44); ctx.stroke(); }
+        if (ctx !== vx) for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(x + 6 + i * 13, y + 6); ctx.lineTo(x + 10 + i * 13, y + 44); ctx.stroke(); }
         ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 22, y); ctx.lineTo(x + 22, y + 50); ctx.moveTo(x + 58, y); ctx.lineTo(x + 58, y + 50); ctx.stroke();
       }
     } else if (layer === 'front') {
@@ -12523,11 +12531,11 @@ MINIS.push({
     const S = G.xd_ec; if (!S) return;
     if (layer === 'back') {
       // cave walls, glowing crystals, and the ceiling with its stalactites
-      ctx.fillStyle = '#2a2034';
+      ctx.fillStyle = oTex('rock', ctx === vx ? OP.V[1] : '#2a2034');
       ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(0, 0); ctx.lineTo(120, 0); ctx.quadraticCurveTo(60, 260, 110, GROUND); ctx.fill();
       ctx.beginPath(); ctx.moveTo(W, GROUND); ctx.lineTo(W, 0); ctx.lineTo(W - 120, 0); ctx.quadraticCurveTo(W - 60, 260, W - 110, GROUND); ctx.fill();
       for (const [x, y, c] of [[60, 380, '#5fe8ff'], [80, 470, '#ff4fd8'], [900, 330, '#9b6bff'], [880, 460, '#5fe8ff']]) { ctx.globalAlpha = .6 + .3 * Math.sin(G.t * 2 + x); ctx.fillStyle = INK; tri(x - 13, y + 3, x, y - 30, x + 13, y + 3); ctx.fillStyle = c; tri(x - 9, y, x, y - 24, x + 9, y); ctx.globalAlpha = 1; }
-      ctx.fillStyle = INK; ctx.fillRect(0, 0, W, 44); ctx.fillStyle = '#4a3c52'; ctx.fillRect(0, 0, W, 38);
+      ctx.fillStyle = INK; ctx.fillRect(0, 0, W, 44); ctx.fillStyle = oTex('rock', ctx === vx ? OP.V[2] : '#4a3c52'); ctx.fillRect(0, 0, W, 38);
       for (const s of S.st) {
         if (s.st === 'gone') { const k = clamp(1 - s.t / 6, 0, 1); ctx.fillStyle = '#6a5a74'; tri(s.x - 8 * k, 38, s.x, 38 + s.len * .4 * k, s.x + 8 * k, 38); continue; }
         const wob = s.st === 'shake' ? Math.sin(G.t * 60) * 3 : 0;
@@ -12660,7 +12668,7 @@ MINIS.push({
     if (layer === 'back') {
       // a kid's bedroom: striped wallpaper, a window, a poster, a rug
       for (let x = 0; x < W; x += 40) { ctx.fillStyle = (x / 40) % 2 ? '#d9ecff' : '#c6e2ff'; ctx.fillRect(x, 0, 40, GROUND); }
-      xd_box(60, 70, 150, 120, '#8fd0ff', 6); ctx.fillStyle = INK; ctx.fillRect(133, 70, 5, 120); ctx.fillRect(60, 128, 150, 5); xd_cloud(80, 110, .5, '#ffffff');
+      if (ctx !== vx) { xd_box(60, 70, 150, 120, '#8fd0ff', 6); ctx.fillStyle = INK; ctx.fillRect(133, 70, 5, 120); ctx.fillRect(60, 128, 150, 5); xd_cloud(80, 110, .5, '#ffffff'); }
       xd_box(760, 60, 120, 150, '#ffd23f', 4); xd_star(820, 120, 34, '#ff5a7a'); xd_text('HIDE!', 820, 185, 18, '#2f6fe0');
       ctx.fillStyle = INK; ctx.fillRect(0, GROUND - 22, W, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, GROUND - 18, W, 18);
     } else if (layer === 'front') {
@@ -12889,9 +12897,9 @@ MINIS.push({
       // circus tent stripes, spotlights, a crowd
       const tent = () => { for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#c0392b' : '#f5e6d0'; ctx.beginPath(); ctx.moveTo(480, -40); ctx.lineTo(i * 90 - 60, GROUND); ctx.lineTo(i * 90 + 30, GROUND); ctx.fill(); }
       ctx.fillStyle = 'rgba(30,10,40,.55)'; ctx.fillRect(0, 0, W, GROUND); };
-      if (ctx === vx) oStill('tent', tent); else tent();
+      if (ctx !== vx) tent();
       for (const [x, w] of [[300, 70], [660, 70]]) { ctx.fillStyle = 'rgba(255,240,160,.18)'; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(x + w + Math.sin(G.t) * 60, GROUND); ctx.lineTo(x - w + Math.sin(G.t) * 60, GROUND); ctx.fill(); }
-      for (let i = 0; i < 40; i++) { const x = 20 + i * 24, y = GROUND - 30 - (i % 3) * 14 + Math.abs(Math.sin(G.t * 3 + i)) * 4; circle(x, y, 9, ['#ffd23f', '#6ad1ff', '#ff5a7a', '#5ee08a'][i % 4]); }
+      for (let i = 0; i < 40; i++) { const x = 20 + i * 24, y = GROUND - 30 - (i % 3) * 14 + Math.abs(Math.sin(G.t * 3 + i)) * 4; if (ctx === vx) oFan(x, y, i); else circle(x, y, 9, ['#ffd23f', '#6ad1ff', '#ff5a7a', '#5ee08a'][i % 4]); }
       for (const x of [90, 870]) { ctx.fillStyle = INK; ctx.fillRect(x - 8, 240, 16, GROUND - 240); for (let y = 240; y < GROUND; y += 30) { ctx.fillStyle = (y / 30) % 2 ? '#ffd23f' : '#e53935'; ctx.fillRect(x - 5, y, 10, 30); } }
       rope.off = true; // drawn as a rope below instead of a trampoline
     } else if (layer === 'bed') {
@@ -12989,7 +12997,7 @@ MINIS.push({
     const S = G.xd_zg; if (!S) return;
     if (layer === 'back') {
       drawSun(760, 150, 54);
-      ctx.fillStyle = '#e89a6a'; ctx.beginPath(); ctx.moveTo(0, 470); ctx.quadraticCurveTo(220, 330, 460, 470); ctx.fill(); ctx.fillStyle = '#d98a5a'; ctx.beginPath(); ctx.moveTo(380, 480); ctx.quadraticCurveTo(700, 350, W, 480); ctx.lineTo(W, GROUND); ctx.lineTo(380, GROUND); ctx.fill();
+      if (ctx !== vx) { ctx.fillStyle = '#e89a6a'; ctx.beginPath(); ctx.moveTo(0, 470); ctx.quadraticCurveTo(220, 330, 460, 470); ctx.fill(); ctx.fillStyle = '#d98a5a'; ctx.beginPath(); ctx.moveTo(380, 480); ctx.quadraticCurveTo(700, 350, W, 480); ctx.lineTo(W, GROUND); ctx.lineTo(380, GROUND); ctx.fill(); }
       for (const x of [40, 70, 900, 930]) { ctx.fillStyle = INK; ctx.fillRect(x - 6, 120, 12, GROUND - 120); ctx.fillStyle = '#7fbf4a'; ctx.fillRect(x - 4, 120, 8, GROUND - 120); for (let y = 160; y < GROUND; y += 60) { ctx.fillStyle = INK; ctx.fillRect(x - 6, y, 12, 3); } }
       // the gong: it smiles when a stone lands in a circle and frowns when you're loud
       const gx = 120, gy = 250;
@@ -13919,7 +13927,8 @@ MINIS.push({
     if (layer === 'back') {
       // the mountain, drawn behind its ledges
       ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(276, 530); ctx.lineTo(408, 150); ctx.lineTo(552, 150); ctx.lineTo(684, 530); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#c9a37a'; ctx.beginPath(); ctx.moveTo(284, 530); ctx.lineTo(412, 156); ctx.lineTo(548, 156); ctx.lineTo(676, 530); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = oTex('rock', '#c9a37a'); ctx.beginPath(); ctx.moveTo(284, 530); ctx.lineTo(412, 156); ctx.lineTo(548, 156); ctx.lineTo(676, 530); ctx.closePath(); ctx.fill();
+      if (ctx === vx) { ctx.fillStyle = 'rgba(58,45,109,.34)'; ctx.beginPath(); ctx.moveTo(500, 156); for (let i = 1; i < 12; i++) ctx.lineTo(500 + i * 6 + (i % 2 ? 14 : -10), 156 + i * 34); ctx.lineTo(676, 530); ctx.lineTo(548, 156); ctx.fill(); }
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(412, 156); ctx.lineTo(548, 156); ctx.lineTo(575, 232); ctx.lineTo(540, 214); ctx.lineTo(505, 236); ctx.lineTo(470, 210); ctx.lineTo(430, 232); ctx.lineTo(386, 228); ctx.closePath(); ctx.fill();
       for (const L of C.ledges) if (L.type !== 'ground') drawLedge(L);
       yb_text('KING OF THE HILL', 480, 214, 17, S && S.king != null ? tc(S.king) : '#ffc928');
@@ -16710,10 +16719,12 @@ MINIS.push({
       }
     } else if (layer === 'front') {
       // the sea
+      if (ctx === vx) oRise(B.sea, true, B.edge - 20); else {
       ctx.fillStyle = '#2f9fe0'; ctx.beginPath(); ctx.moveTo(B.edge - 20, bot + 400);
       for (let x = B.edge - 20; x <= R + 400; x += 30) ctx.lineTo(x, B.sea + Math.sin(x / 50 + G.t * 2) * 6);
       ctx.lineTo(R + 400, bot + 400); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.6)'; for (let x = B.edge + 60; x < R; x += 140) ctx.fillRect(x + Math.sin(G.t + x) * 10, B.sea + 30, 40, 4);
+      }
       zb_screen(() => {
         if (S.phase === 'set') zb_text(S.t < .9 ? 'READY…' : 'SET…', W / 2, 150, 40, '#ffffff');
         zb_text(`Run ${S.run}`, 24, H - 24, 18, '#ffffff', 'left');
@@ -17213,6 +17224,7 @@ MINIS.push({
     } else if (layer === 'front') {
       for (const b of S.crumbs) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = INK; ctx.fillRect(-b.r / 2 - 2, -b.r / 2 - 2, b.r + 4, b.r + 4); ctx.fillStyle = '#d9a35a'; ctx.fillRect(-b.r / 2, -b.r / 2, b.r, b.r); ctx.restore(); }
       // milk
+      if (ctx === vx) return oRise(CR.milk, 2);
       ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.moveTo(L, bot + 300);
       for (let x = L; x <= R; x += 30) ctx.lineTo(x, CR.milk + Math.sin(x / 60 + G.t * 2) * 5);
       ctx.lineTo(R, bot + 300); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
@@ -18782,17 +18794,19 @@ OSCENE.lava = S => {
   const { w, h, X, Y, gy, k } = S, { V, R, P: PK, Y: YL, K } = OQ; let P;
   S.kind = 'night'; P = new OPaint(w, h); const sky = [V[0], oMix(V[0], V[1], .6), V[1], oMix(V[1], PK[0], .6), PK[0], oMix(PK[0], R[1], .5), oMix(PK[1], R[2], .4), PK[2]]; P.sky(sky, Y(-40), Y(540)); S.add(P, 0, 1);
   S.kind = 'dusk'; oCloudsLay(S, [260, 190, 230, 150], [40, 90, 10, 130], .5); S.clouds.forEach((q, i) => q.c = oCloudArt([260, 190, 230, 150][i], i + 9, [oMix(V[1], PK[0], .5), oMix(V[1], PK[0], .25), V[0]]));
-  const mt = (list, y, C, par, glow) => { const P = new OPaint(w, h, 1); oPeaks(S, P, y, list, C); for (const [x, hh, hw] of list) { if (!glow) continue; const cx = X(x), top = Y(y) - oZ(hh), q = Math.round(oZ(hw) * .16); for (let j = 0; j < oZ(15); j++) for (let i = -q - 4; i <= q + 4; i++) { if (j < Math.abs(i) * .2) P.s(cx + i, top + j, 0); }
-    const cut = oZ(16); for (let j = 0; j < cut; j++) for (let i = -oZ(hw); i < oZ(hw); i++) P.s(cx + i, top + j, 0); for (let i = -q; i <= q; i++) { const d = Math.round(oH(cx + i >> 1, 3) * 3); P.r(cx + i, top + cut - 2 + d, 1, 4, YL[2]); P.s(cx + i, top + cut - 2 + d, YL[3]); }
-    for (const [o, l] of [[-.4, .8], [.3, .6], [.05, .95]]) { let xx = cx + q * o; for (let j = 0; j < oZ(hh) * l; j++) { xx += (oN(j / 6, o * 9, 6) - .5) * 1.7 + o * .28; const wd = 2 + (j / 24 | 0); for (let i = 0; i < wd; i++) P.s(Math.round(xx) + i, top + cut + j, i === 0 ? R[2] : i === wd - 1 ? R[1] : j % 7 < 4 ? YL[2] : R[3]); } } } S.add(P, par, 1); };
+  const mt = (list, y, C, par, glow) => { const P = new OPaint(w, h, 1); oPeaks(S, P, y, list, C); for (const [x, hh, hw] of list) { if (!glow) continue; const cx = X(x), top = Y(y) - oZ(hh), q = Math.round(oZ(hw) * .15), cut = Math.round(oZ(hh) * .15);
+    // the crater: open at the top, brimming in the middle
+    for (let i = -q - 3; i <= q + 3; i++) { const t = top + cut + Math.round((1 - Math.min(1, (i / q) ** 2)) * oZ(6) + oH(cx + i >> 1, 3) * 2); for (let j = top - 2; j < t; j++) P.s(cx + i, j, 0); if (Math.abs(i) < q - 1) { P.s(cx + i, t, YL[3]); P.r(cx + i, t + 1, 1, 2, YL[2]); P.s(cx + i, t + 3, R[2]); } else P.r(cx + i, t, 1, 2, oMix(V[2], R[2], .5)); }
+    for (const [o, l] of [[-.4, .8], [.3, .6], [.05, .95]]) { let xx = cx + q * o; for (let j = 0; j < (oZ(hh) - cut) * l; j++) { xx += (oN(j / 6, o * 9, 6) - .5) * 1.7 + o * .28; const wd = 2 + (j / 24 | 0); for (let i = 0; i < wd; i++) P.s(Math.round(xx) + i, top + cut + oZ(6) + j, i === 0 ? R[2] : i === wd - 1 ? R[1] : j % 7 < 4 ? YL[2] : R[3]); } } } S.add(P, par, 1); };
   mt([[-160, 190, 210], [200, 240, 230], [560, 170, 190], [930, 260, 240], [1240, 180, 200]], 580, [oMix(V[1], PK[0], .5), oMix(V[1], PK[0], .7), oMix(PK[0], V[2], .3), oMix(PK[0], PK[1], .3)], .07);
   mt([[96, 330, 210], [876, 360, 230], [-320, 280, 190], [1300, 300, 200]], 590, [V[0], oMix(V[0], V[1], .55), V[1], oMix(V[1], V[2], .5)], .15, 1);
   // rock teeth along the shore, and a cat who does not care at all
   P = new OPaint(w, h, 1); const C = [B0(), V[0], oMix(V[0], V[1], .7), oMix(V[1], PK[0], .3)]; function B0() { return OQ.B[0]; }
-  oPeaks(S, P, 566, [[-190, 90, 60], [-110, 60, 44], [-20, 120, 62], [48, 76, 48], [150, 44, 40], [800, 50, 44], [880, 104, 60], [960, 70, 50], [1060, 110, 64], [1170, 70, 50]], C); S.add(P, 0, 1);
+  oPeaks(S, P, 566, [[-190, 90, 60], [-110, 60, 44], [-20, 120, 62], [48, 76, 48], [150, 44, 40], [800, 50, 44], [880, 104, 60], [960, 70, 50], [1060, 110, 64], [1170, 70, 50]], C); // the lava lights the rocks from below
+  for (let y = gy - oZ(54); y < gy; y++) for (let x = 0; x < w; x++) { const c = P.g(x, y); if (c) { const f = (1 - (gy - y) / oZ(54)) ** 1.6 + (OB4[(y & 3) * 4 + (x & 3)] - .5) * .12; if (f > .12) P.s(x, y, oMix(c, f > .62 ? R[2] : R[1], Math.round(clamp(f, 0, .8) * 5) / 5)); } } S.add(P, 0, 1);
   oFloor(S, 'lava');
-  const tops = [[96, 260], [876, 230], [-320, 310], [1300, 290]];
-  S.life.push(...tops.map(([x, y]) => (t, sx, sy) => { const X0 = X(x) - Math.round(OW.lean * .15 * 26) + sx, Y0 = Y(y) + oZ(14) + sy; for (let i = 0; i < 12; i++) { const f = (t * .45 + i / 12) % 1, a = (oH(i, x) - .5) * 3; oM(f < .3 ? OP.Y[3] : f < .6 ? OP.Y[2] : OP.R[2], X0 + a * f * 44 * k, Y0 - (f * 118 - f * f * 104) * k, f < .5 ? 2 : 1, f < .5 ? 2 : 1); } for (let i = 0; i < 5; i++) { const f = (t * .09 + i / 5) % 1, r = Math.round(3 + f * 10); mainCtx.globalAlpha = f > .7 ? .25 : .5; oM(OP.V[1], X0 + Math.sin(i * 3 + f * 4) * 7 + f * 16 - r, Y0 - f * 120 * k - r, r * 2, r); oM(OP.V[1], X0 + Math.sin(i * 3 + f * 4) * 7 + f * 16 - r + 2, Y0 - f * 120 * k - r - 2, r * 2 - 4, r + 4); mainCtx.globalAlpha = 1; } }));
+  const tops = [[96, 312], [876, 288], [-320, 354], [1300, 337]];
+  S.life.push(...tops.map(([x, y]) => (t, sx, sy) => { const X0 = X(x) - Math.round(OW.lean * .15 * 26) + sx, Y0 = Y(y) + sy; for (let i = 0; i < 12; i++) { const f = (t * .45 + i / 12) % 1, a = (oH(i, x) - .5) * 3; oM(f < .3 ? OP.Y[3] : f < .6 ? OP.Y[2] : OP.R[2], X0 + a * f * 44 * k, Y0 - (f * 118 - f * f * 104) * k, f < .5 ? 2 : 1, f < .5 ? 2 : 1); } for (let i = 0; i < 5; i++) { const f = (t * .09 + i / 5) % 1, r = Math.round(3 + f * 10); mainCtx.globalAlpha = f > .7 ? .25 : .5; oM(OP.V[1], X0 + Math.sin(i * 3 + f * 4) * 7 + f * 16 - r, Y0 - f * 120 * k - r, r * 2, r); oM(OP.V[1], X0 + Math.sin(i * 3 + f * 4) * 7 + f * 16 - r + 2, Y0 - f * 120 * k - r - 2, r * 2 - 4, r + 4); mainCtx.globalAlpha = 1; } }));
   S.life.push(OL.rise(S, 44, [OP.Y[3], OP.Y[2], OP.R[2]]), OL.cats(S, [[-18, 452, 'sit', 'black', 0, 50], [882, 468, 'nap', 'gray', 1, 54]]));
 };
 // strings of little flags between two points
@@ -18931,10 +18945,14 @@ OSCENE.dojo = S => {
   S.life.push(OL.cats(S, [[62, 562, 'sit', 'tux', 0, 52], [900, 562, 'sit', 'cream', 1, 52], [-90, 562, 'nap', 'gray', 0, 54], [1060, 562, 'sit', 'black', 1, 52]]), OL.fall(S, 14, [OP.P[3], OP.P[2], OP.P[4]], { spin: 1, speed: 20, sway: 40, wrap: 1 }));
 };
 OSCENE.circus = S => {
-  const { K, V, P: PK, R, Y: YL, B } = OQ, P = new OPaint(S.w, S.h), cx = S.X(480), cy = S.Y(-60);
+  const { K, V, P: PK, Y: YL } = OQ, P = new OPaint(S.w, S.h), cx = S.X(480), cy = S.Y(-60);
   for (let y = 0; y < S.gy; y++) for (let x = 0; x < S.w; x++) { const a = Math.atan2(y - cy, x - cx) * 11, s = Math.floor(a) & 1, d = Math.hypot(x - cx, y - cy) / (520 * S.k) + (OB4[(y & 3) * 4 + (x & 3)] - .5) * .12; P.s(x, y, s ? [V[3], V[2], oMix(V[1], V[2], .5), V[1]][clamp(Math.floor(d * 3), 0, 3)] : [PK[2], PK[1], oMix(PK[0], PK[1], .5), PK[0]][clamp(Math.floor(d * 3), 0, 3)]); }
+  // where the roof meets the wall: drapes, a scalloped edge with a gold hem, and strings of bulbs from the top
+  const z = oZ, wy = S.Y(392), sc = z(44), dr = z(30); for (let y = wy; y < S.gy; y++) for (let x = 0; x < S.w; x++) { const a = x - cx + sc * 40, i = Math.floor(a / dr), u = (a % dr) / dr, A = i & 1 ? [V[0], oMix(V[0], V[1], .6), V[1]] : [oMix(V[0], PK[0], .4), oMix(V[0], PK[0], .7), PK[0]]; P.s(x, y, A[u < .16 || u > .9 ? 0 : u < .5 + (oN(x / 3, y / 30, 2) - .5) * .3 ? 2 : 1]); }
+  for (let x = 0; x < S.w; x++) { const a = x - cx + sc * 40, i = Math.floor(a / sc), u = (a % sc) / sc * 2 - 1, d = Math.round(Math.sqrt(1 - u * u) * z(16)), t = wy - z(14), A = i & 1 ? [PK[0], PK[1], PK[2]] : [V[2], V[3], V[4]]; for (let y = t; y < wy + d; y++) P.s(x, y, y < t + 2 ? YL[2] : y < t + 4 ? YL[1] : y >= wy + d - 3 ? (y === wy + d - 1 ? K[0] : YL[1]) : Math.abs(u) > .9 ? A[0] : u < -.2 ? A[2] : A[1]); P.s(x, wy + d, V[0]); }
+  const bulbs = []; for (const e of [-1.5, -1.05, -.62, .62, 1.05, 1.5]) for (let i = 1; i < 26; i++) { const q = i / 26, x = Math.round(cx + e * q * z(420)), y = Math.round(cy + (wy - z(16) - cy) * (q * .72 + q * q * .28)); P.s(x, y - 1, V[0]); bulbs.push([x, y, i]); }
   for (let r = 0; r < 3; r++) { const y = S.Y(470 + r * 30); for (let j = 0; j < S.gy - y; j++) P.r(0, y + j, S.w, 1, j < 2 ? V[2] : r & 1 ? V[0] : oMix(V[0], V[1], .5)); } S.add(P, 0, 1); oFloor(S, 'sand'); S.layers[S.layers.length - 1].c = oToned(S.layers[S.layers.length - 1].c, OTONE.dusk);
-  S.life.push(OL.cats(S, [...Array(22).keys()].map(i => [-250 + i * 68 + (i % 3) * 8, [472, 502, 532][i % 3], i % 5 === 3 ? 'nap' : 'sit', ['gray', 'tux', 'cream', 'black', 'lilac', 'brown'][(i * 5) % 6], i > 11 ? 1 : 0, 44])), OL.fall(S, 26, [OP.P[2], OP.Y[2], OP.T[3], OP.V[4], OP.B[4]], { spin: 1, wrap: 1, speed: 34, sway: 20 }));
+  S.life.push((t, sx, sy) => { for (const [x, y, i] of bulbs) { const on = (i + Math.floor(t * 3)) % 3; oM([OP.Y[3], OP.Y[2], OP.Y[1]][on], x + sx, y + sy, 2, 2); } }, OL.cats(S, [...Array(22).keys()].map(i => [-250 + i * 68 + (i % 3) * 8, [472, 502, 532][i % 3], i % 5 === 3 ? 'nap' : 'sit', ['gray', 'tux', 'cream', 'black', 'lilac', 'brown'][(i * 5) % 6], i > 11 ? 1 : 0, 44])), OL.fall(S, 26, [OP.P[2], OP.Y[2], OP.T[3], OP.V[4], OP.B[4]], { spin: 1, wrap: 1, speed: 34, sway: 20 }));
 };
 OSCENE.cave = S => {
   const { w, h, k } = S, { V, S: N, P: PK, B, T } = OQ, A = [V[0], oMix(V[0], V[1], .5), V[1], oMix(V[1], V[2], .5), V[2]], P = new OPaint(w, h); const id = G.mini && G.mini.id;
@@ -19042,43 +19060,79 @@ OSCENE.race = S => {
   S.add(P, .4); const cats = [['sit', 'black'], ['nap', 'gray'], ['sit', 'cream'], ['sit', 'tux'], ['nap', 'brown']].map(([a, c], i) => { const x = (Math.round((i * 7 + 3) * st) + 2) % w; return [x, at0(x) - oZ(46) + 1, a, c]; });
   S.life.push((t, sx, sy) => { for (const [x, y, a, c] of cats) { const X0 = (((x - G.cam.x * k * .4) % w) + w) % w, im = oCat(a === 'nap' ? 'nap' : (t + x) % 5 > 4 ? 'sitTail' : 'sit', c, oZ(a === 'nap' ? 48 : 46), x & 1); for (const o of [0, -w]) if (X0 + o > -60 && X0 + o < OW.w + 60) mainCtx.drawImage(im, Math.round(X0 + o) - (im.width >> 1) + sx, y - im.height + sy); } }, OL.perched({ ...S }, []), OL.butterflies(S, 3, 300, 480));
 };
-// what the road is made of: a tile of dirt, snow, moon dust or cake in the level's own two colors
-function oRoadTile(c0, c1, kind) {
-  const Z = 128, P = new OPaint(Z, Z), a = oRamp(c0).map(oC), b = oRamp(c1).map(oC), base = oMix(b[2], a[2], .35), C = [oMix(base, b[1], .5), oMix(base, b[1], .22), base, oMix(base, a[3], .22), oMix(base, a[3], .5)];
-  // long soft layers, like a slice of cake
-  const f = [0, 1, 2, 3, 4, 5].map(i => oWave(Z, [[64, 2.4, i * 1.7], [32, 1.2, i * 2.9], [18, .6, i]]));
-  for (let y = 0; y < Z; y++) for (let x = 0; x < Z; x++) { const j = Math.floor(y / 21.34), u = y - j * 21.34 + f[j % 6](x), m = (OB4[(y & 3) * 4 + (x & 3)] - .5) * 3; P.s(x, y, u + m < 3 ? C[1] : u + m < 5 ? C[2] : C[2]); }
-  for (let i = 0; i < 40; i++) { const x = Math.round(oH(i, 1) * Z), y = Math.round(oH(i, 2) * Z), l = 3 + Math.round(oH(i, 4) * 6); P.r(x, y, l, 1, i & 1 ? C[3] : C[1]); if (i % 3 === 0) P.r(x + 1, y + 1, l - 1, 1, i & 1 ? C[3] : C[1]); }
-  for (let i = 0; i < 15; i++) { const x = Math.round(oH(i, 5) * Z), y = Math.round(oH(i, 6) * Z), r = 1 + Math.round(oH(i, 7) * 2.2); if (kind === 'cake') { P.r(x, y, 3, 2, OQ[['P', 'T', 'Y', 'V'][i % 4]][2]); P.r(x, y, 2, 1, OQ[['P', 'T', 'Y', 'V'][i % 4]][3]); } else { P.ball(x, y, r + 1.4, r + .8, [C[0]]); P.ball(x, y - .4, r + .6, r, [C[1], C[3], C[4]]); } }
+// what lies under a road: one long picture, the surface at row 6 and the layers below it, as wide as OSOIL.w before it repeats
+const OSOIL = { w: 384, art: null, key: '' };
+function oSoilArt(d, g0, edgeC) {
+  const w = OSOIL.w, h = Math.max(300, Math.round(OW.h * .8)), P = new OPaint(w, h), { K, V, S: N, B, P: PK, Y, R, G } = OQ, m = oMix, top = oRamp(g0).map(oC), C = edgeC ? oRamp(edgeC).map(oC) : top, grass = oGround(g0) === 'grass', cookie = G0id() === 'zb_cookie';
+  const L = { snow: [N[5], m(B[6], N[5], .3), m(B[5], B[6], .4), m(B[4], B[5], .4)], desert: [m(K[5], V[2], .1), m(K[4], V[2], .06), m(K[3], PK[0], .25), m(K[2], V[1], .3)], city: [N[1], m(N[1], N[2], .5), m(K[1], N[0], .5), V[0]], space: [N[3], m(N[2], V[3], .3), m(N[1], V[2], .4), V[1]], volcano: [m(K[1], V[0], .3), m(K[1], V[0], .6), V[0], V[0]], candy: cookie ? [K[5], m(K[4], K[5], .5), K[4], m(K[3], K[4], .5)] : [m(K[5], K[6], .4), m(PK[2], K[6], .35), m(K[3], PK[1], .2), K[2]] }[d === 'beach' || d === 'night' ? 'desert' : d] || [m(K[1], K[2], .35), K[2], m(K[2], K[3], .55), m(K[1], V[0], .45)];
+  const deep = [15, 58, 124].map((q, i) => { const f = oWave(w, [[190, 5, i * 2 + 1], [84, 3, i], [31, 1.2, i * 3]]); return x => q + f(x); }), cake = d === 'candy' && !cookie, lo = L.map(c => d === 'snow' ? m(c, B[4], .35) : m(c, V[0], .22)), hi = L.map((c, i) => m(c, L[Math.max(0, i - 1)] === c ? K[6] : i ? L[i - 1] : K[8], .3));
+  for (let x = 0; x < w; x++) {
+    const D = deep.map(f => f(x)); if (cake) D[0] += 14;
+    for (let y = 6; y < h; y++) {
+      const q = y - 6, z = (OB4[(y & 3) * 4 + (x & 3)] - .5) * 3, i = q + z < D[0] ? 0 : q + z < D[1] ? 1 : q + z < D[2] ? 2 : 3, t = i ? q - D[i - 1] : 99; let c = L[i];
+      // streaks and crumbs, thinner toward the bottom, where it all turns dark and quiet
+      const n = oN(x / 12 + i * 7, y / 3.4, 5 + i); if (n > .74) c = lo[i]; else if (n < .2) c = hi[i];
+      if (i && t < 2.4) c = d === 'snow' || d === 'space' ? hi[i] : lo[i]; else if (i && t < 4.4 && oH(x >> 1, i, 6) > .35) c = hi[i];
+      if (cake && i && t < 9 + Math.abs(Math.sin(x * Math.PI / 12)) * 7 * (oH(Math.floor(x / 12), i, 3) + .3)) c = t < 2 ? N[4] : i === 2 ? (t > 7 ? R[1] : R[2]) : N[5];
+      if (d === 'volcano') { const e = Math.abs(oN(x / 17 + oN(x / 8, y / 8, 3), y / 15, 8) - .5) + Math.max(0, q - 60) / 900; if (e < .012) c = Y[3]; else if (e < .026) c = Y[2]; else if (e < .045) c = R[2]; else if (e < .07) c = R[0]; }
+      if (q > h * .62 && !cake && d !== 'snow') { const f = (q - h * .62) / (h * .3); if (f > OB4[(y & 3) * 4 + (x & 3)]) c = m(L[3], V[0], .5); }
+      P.s(x, y, c);
+    }
+  }
+  if (d === 'city') for (let x = 0; x < w; x++) { for (let y = 6; y < 11; y++) P.s(x, y + 6, x % 48 === 0 ? N[0] : y === 6 ? N[4] : y > 9 ? N[1] : N[3]); }
+  for (let i = 0; i < 150; i++) { const x = Math.floor(oH(i, 1, 7) * w), y = 18 + Math.floor(oH(i, 2, 7) ** 1.4 * (h * .55)), c = P.g(x, y), r = 1 + Math.floor(oH(i, 3, 7) * 3); if (d === 'volcano') break; const s = cake || cookie ? [PK, Y, B, OQ.T][i % 4][2] : m(c, d === 'snow' ? N[5] : N[4], .4); if (cookie) { P.r(x, y, 2, 1, i & 1 ? K[2] : K[7]); continue; } P.r(x, y, r + 1, cake ? 1 : Math.max(1, r - 1), s); if (!cake) P.r(x, y + Math.max(1, r - 1), r + 1, 1, m(c, V[0], .45)); }
+  // roots hang from the turf
+  if (grass && !cake) for (let i = 0; i < 26; i++) { let x = oH(i, 4, 7) * w; const l = 8 + oH(i, 5, 7) * 26; for (let y = 0; y < l; y++) { x += (oN(y / 5, i, 4) - .5) * 1.4; P.s(Math.round(x), 14 + y, y > l * .7 ? m(K[3], K[2], .4) : K[4]); if (y === Math.floor(l * .5)) P.line(x, 14 + y, x + (i & 1 ? 5 : -5), 19 + y, m(K[3], K[4], .5)); } }
+  for (let x = 0; x < w; x++) {
+    const r = oH(x >> 1, 3), n = 5 + (r * 5 | 0); P.s(x, 4, K[0]); for (let y = 0; y < 4; y++) P.s(x, y, 0);
+    if (d === 'snow') { P.r(x, 5, 1, 7 + n, N[5]); P.s(x, 12 + n, B[5]); }
+    else if (grass) { P.r(x, 5, 1, 2, top[4]); P.r(x, 7, 1, n - 2, top[3]); P.r(x, 5 + n, 1, 3, top[2]); P.r(x, 8 + n, 1, 2, top[1]); P.s(x, 10 + n, m(L[0], V[0], .4)); if (oH(x, 9) > .8) { P.s(x, 3, top[4]); if (oH(x, 9) > .93) P.s(x, 2, top[3]); } }
+    else { P.r(x, 5, 1, 2, C[4]); P.r(x, 7, 1, 2, C[2]); P.r(x, 9, 1, 1 + (r * 3 | 0), top[1]); }
+  }
   return P.out();
 }
-let oRoadPat = null;
+const G0id = () => G.mini && G.mini.id;
+// things that got buried: mostly stones, now and then a fish somebody finished
+function oBuried(d, n) {
+  return oKeep(`bury${d}|${n}`, () => {
+    const { K, V, S: N, B, P: PK, Y, R, T } = OQ, f = n % 1000, kind = n >= 7000 ? 'yarn' : n >= 6000 ? 'shell' : n >= 5000 ? 'bone' : n >= 4000 ? 'fish' : 'stone', P = new OPaint(36, 24, true), ink = d === 'snow' ? B[4] : V[0], W = d === 'snow' ? [B[4], B[5], B[6], N[5]] : [K[4], K[6], K[7], K[8]];
+    if (kind === 'stone') { const r = 3.6 + oH(f, 1) * 6, c = d === 'candy' ? [PK, T, Y.concat(Y), B][f % 4].slice(1) : d === 'snow' ? [B[3], B[4], B[5], B[6], N[5]] : d === 'space' ? [N[0], N[1], N[2], N[3], N[4]] : d === 'volcano' ? [V[0], K[0], K[1], K[2], K[3]] : [m2(N[0]), m2(N[1]), m2(N[2]), m2(N[3]), m2(N[4])]; P.ball(18, 12, r + 1.6, r * .72 + 1.6, [ink], { rough: .2, seed: f }); P.ball(18, 12, r, r * .72, c.slice(0, 5), { rough: d === 'candy' ? 0 : .3, seed: f }); if (d === 'candy') P.r(16, 12 - Math.round(r * .4), 2, 1, N[5]); }
+    else if (kind === 'fish') { P.r(8, 11, 19, 2, W[2]); P.r(8, 12, 19, 1, W[1]); for (let i = 0; i < 5; i++) { const x = 11 + i * 3, l = [2, 4, 5, 4, 3][i]; for (let j = 1; j <= l; j++) { P.s(x - (j >> 1), 11 - j, W[3]); P.s(x - (j >> 1), 12 + j, W[2]); } } for (let i = 0; i < 6; i++) P.r(26 + i, 7 + i - (i > 3 ? 1 : 0), 1, 10 - i * 2 + (i > 3 ? 2 : 0), i < 1 ? W[1] : W[3]); P.r(28, 10, 2, 2, ink); for (let i = 0; i < 5; i++) { P.s(7 - i, 11 - i, W[3]); P.s(7 - i, 12 + i, W[2]); P.r(3, 8 + i, 2, 2, W[2]); } P.rim(ink); }
+    else if (kind === 'bone') { P.line(11, 9, 24, 15, W[2], 3); for (const [x, y] of [[9, 9], [12, 6], [23, 17], [26, 14]]) P.ball(x, y, 2.6, 2.6, [W[1], W[2], W[3]]); P.rim(ink); }
+    else if (kind === 'shell') { for (let a = 0; a < 15; a += .06) { const r = 1 + a * .56; P.r(Math.round(18 + Math.cos(a) * r), Math.round(12 + Math.sin(a) * r * .9), 2, 2, a % .7 < .16 ? W[0] : Math.sin(a) < 0 ? W[2] : W[1]); } P.rim(ink); }
+    else { P.ball(18, 12, 7, 7, [[PK[1], PK[2], PK[3]], [B[2], B[3], B[4]], [T[1], T[2], T[3]]][f % 3]); for (let a = 0; a < 5; a++) P.line(12 + a, 8 + a * 2, 19 + a, 6 + a * 2, [PK[1], B[2], T[1]][f % 3]); P.line(24, 16, 32, 18, [PK[2], B[3], T[2]][f % 3]); P.rim(ink); }
+    return P.out();
+    function m2(c) { return oMix(c, d === 'city' ? V[1] : K[3], .35); }
+  });
+}
 function oRoad(L, R, bottom) {
-  const T = G.track, cam = G.cam, zk = OW.k * cam.z, g0 = level.ground || ['#5cbf4a', '#3f9a33'], d = level.deco || 'farm', key = g0.join() + OW.seq; if (!oRoadPat || oRoadPat.key !== key) oRoadPat = { key, p: vx.createPattern(oRoadTile(g0[0], g0[1], d === 'candy' ? 'cake' : ''), 'repeat') };
-  const snowy = d === 'snow', grass = oGround(g0[0]) === 'grass', top = oRamp(g0[0]), edge = level.edge ? oRamp(level.edge) : null, X0 = Math.round(OW.ox - cam.x * zk), M = oCTM();
+  const T = G.track, cam = G.cam, zk = OW.k * cam.z, g0 = level.ground || ['#5cbf4a', '#3f9a33'], d = level.deco || 'farm', M = oCTM(), key = `soil${g0[0]}|${level.edge}|${d}|${G0id() === 'zb_cookie'}`, W1 = OSOIL.w, art = oKeep(key, () => oSoilArt(d, g0[0], level.edge)), Z = art.height;
   L = cam.x - (OW.ox + 4) / zk; R = cam.x + (OW.w - OW.ox + 4) / zk;
-  const gy = []; // the road's height at every column of the window
-  for (const ln of T.lines) {
-    if (!ln.length || ln[ln.length - 1][0] < L || ln[0][0] > R) continue;
+  const gy = [], lines = T.lines.filter(ln => ln.length && ln[ln.length - 1][0] >= L - 60 && ln[0][0] <= R + 60); // the road's height at every column of the window
+  const at = u => { let y = null; for (const ln of lines) { if (u < ln[0][0] || u > ln[ln.length - 1][0]) continue; let i = 0; while (i < ln.length - 2 && ln[i + 1][0] < u) i++; const [x0, y0] = ln[i], [x1, y1] = ln[Math.min(i + 1, ln.length - 1)]; y = y0 + (y1 - y0) * (x1 === x0 ? 0 : clamp((u - x0) / (x1 - x0), 0, 1)); } return y; };
+  for (const ln of lines) {
     const a = Math.max(0, Math.floor(M.a * ln[0][0] + M.e)), b = Math.min(OW.w, Math.ceil(M.a * ln[ln.length - 1][0] + M.e)); let i = 0;
     for (let x = a; x < b; x++) { const u = (x + .5 - M.e) / M.a; while (i < ln.length - 2 && ln[i + 1][0] < u) i++; const [x0, y0] = ln[i], [x1, y1] = ln[Math.min(i + 1, ln.length - 1)], q = x1 === x0 ? 0 : clamp((u - x0) / (x1 - x0), 0, 1); gy[x] = Math.round(M.d * (y0 + (y1 - y0) * q) + M.f); }
   }
-  let hi = OW.h; for (let x = 0; x < OW.w; x++) if (gy[x] < hi) hi = Math.max(0, gy[x] - 3);
+  let hi = OW.h; for (let x = 0; x < OW.w; x++) if (gy[x] < hi) hi = Math.max(0, gy[x] - 6);
   vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0);
-  const c = oStraight(0, hi, OW.w, OW.h - hi) ? mainCtx : vx; ctx = c;
+  const free = oStraight(0, hi, OW.w, OW.h - hi), c = free ? mainCtx : vx, base = OPAL[OBACK[oIdx(art.floor ||= vx && (() => { const q = art.getContext('2d').getImageData(3, Z - 1, 1, 1).data; return (0xff000000 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; })())]]; if (!free) oMark(0, hi, OW.w, OW.h);
   // columns that share a height are drawn as one block
-  c.fillStyle = oRoadPat.p; const ox = ((M.e % 128) + 128) % 128, oy = ((M.f % 128) + 128) % 128; c.save(); c.translate(ox, oy);
-  for (let x = 0; x < OW.w; x++) { if (gy[x] == null || gy[x] >= OW.h) continue; let e = x + 1; while (e < OW.w && gy[e] === gy[x]) e++; c.fillRect(x - ox, gy[x] - oy, e - x, OW.h - gy[x]); x = e - 1; }
-  c.restore();
-  const wx0 = -Math.round(M.e);
-  for (let x = 0; x < OW.w; x++) {
-    const y = gy[x]; if (y == null || y >= OW.h + 4) continue; const wx = x + wx0, r = oH(wx >> 1, 3), n = 4 + (r * 4 | 0), C = edge || top;
-    oF(OP.K[0], x, y - 2, 1, 1);
-    if (snowy) { oF(OP.S[5], x, y - 1, 1, 5 + (r * 5 | 0)); oF(OP.B[5], x, y + 4 + (r * 5 | 0), 1, 2); }
-    else if (grass) { oF(top[4], x, y - 1, 1, 2); oF(top[3], x, y + 1, 1, n - 2); oF(top[1], x, y + n - 1, 1, 2); if (oH(wx, 9) > .8) oF(top[4], x, y - 3, 1, 2); }
-    else { oF(C[4], x, y - 1, 1, 2); oF(C[2], x, y + 1, 1, 2); oF(top[1], x, y + 3, 1, 1 + (r * 3 | 0)); }
-    if ((gy[x - 1] == null && x > 0) || (gy[x + 1] == null && x < OW.w - 1)) oF(OP.K[0], x, y - 1, 1, OW.h - y + 1);
+  const wx0 = ((-Math.round(M.e)) % W1 + W1) % W1;
+  for (let x = 0; x < OW.w;) {
+    const y = gy[x]; if (y == null || y >= OW.h + 6) { x++; continue; }
+    const s = (x + wx0) % W1; let e = x + 1; while (e < OW.w && gy[e] === y && s + e - x < W1) e++;
+    c.drawImage(art, s, 0, e - x, Z, x, y - 6, e - x, Z); if (y - 6 + Z < OW.h) { c.fillStyle = base; c.fillRect(x, y - 6 + Z, e - x, OW.h - y + 6 - Z); }
+    x = e;
   }
+  const sd = 21 + (G.mini ? G.mini.rank * 3 : 0), cell = 74, c0 = Math.floor((-M.e - 40) / cell), c1 = Math.ceil((OW.w - M.e + 40) / cell);
+  for (let i = c0; i <= c1; i++) for (let j = 0; j < 3; j++) {
+    const r = oH(i, j, sd), dy = [30, 78, 132][j] + Math.round(oH(i, j, sd + 1) * 34), x = Math.round(i * cell + oH(i, j, sd + 2) * 50 + Math.round(M.e)); if (r > .6 + j * .12) continue;
+    const u = (x - M.e) / M.a, h0 = at(u); if (h0 == null) continue; const y = Math.round(M.d * h0 + M.f) + dy; if (y > OW.h + 14) continue;
+    const e = 16 / M.a, a = at(u - e), b = at(u + e); if (a == null || b == null || Math.abs(a - h0) * M.d > 16 || Math.abs(b - h0) * M.d > 16) continue;
+    const q = ((i * 7 + j * 5 + sd) % 29 + 29) % 29, im = oBuried(d === 'beach' || d === 'night' ? 'desert' : d, d === 'volcano' || q > 6 ? Math.floor(r * 40) : (q < 2 ? 4000 : d === 'candy' ? q : q < 4 ? 5000 : q < 6 ? 6000 : 7000) + (i & 1)); c.drawImage(im, x - 18, y - 12);
+  }
+  ctx = c; for (let x = 0; x < OW.w; x++) { const y = gy[x]; if (y != null && y < OW.h && ((gy[x - 1] == null && x > 0) || (gy[x + 1] == null && x < OW.w - 1))) { c.fillStyle = OP.K[0]; c.fillRect(x, y - 1, 1, OW.h - y + 1); } }
   ctx = vx; vx.restore();
 }
 
@@ -19189,6 +19243,9 @@ const OL = {
   glints: (S, y0, y1, n, cols) => (t, sx, sy) => { for (let i = 0; i < n; i++) { const v = oH(i, 2), y = S.Y(y0) + Math.round(v * v * (Math.min(OW.h, S.Y(y1)) - S.Y(y0))), q = Math.sin(t * (.9 + oH(i, 4)) + i * 2.1); if (q < -.1) continue; const l = Math.round((3 + v * 9) * (.5 + q * .5)), x = ((oH(i, 1) * OW.w + t * (2 + v * 6)) % OW.w); oM(cols[i % cols.length], x - (l >> 1) + sx, y + sy, l, 1); } },
 };
 
+// how hot lava is at a spot, 0 to 9: yellow veins between plates of crust that grow toward you
+const OMOLT = [oMix(OQ.V[0], OQ.R[0], .35), oMix(OQ.V[0], OQ.R[0], .8), OQ.R[0], oMix(OQ.R[0], OQ.R[1], .6), OQ.R[1], OQ.R[2], OQ.O[2], OQ.Y[1], OQ.Y[2], OQ.Y[3]];
+function oHeat(x, y, w) { const u = (x - w / 2) / (24 + y * .13), v = Math.log(1 + y / 40) * 4.6, a = oN(u * .9 + 60, v * 1.3, 3) * 2.2, e = Math.min(Math.abs(oN(u + a, v * 1.5 + a * .4, 4) - .5), Math.abs(oN(u * .8 - a + 90, v * 1.2 + 40, 6) - .5) * 1.1); return 9 - Math.sqrt(e) * 15.5 + Math.max(0, 5 - y) * 1.1 + (oN(x / 3, y / 2, 8) - .5) * .9; }
 // ---- ground ---- painted from GROUND down to the bottom of the window
 const OGR = {
   sand(S, P, o = {}) { const { K, S: N, P: PK } = OQ, C = o.c || [K[5], K[6], oMix(K[6], K[7], .55), K[7], K[8]]; oLay(S, P, C, 3); for (let i = 0; i < S.w / 3; i++) { const x = Math.round(oH(i, 41) * S.w), y = S.gy + 3 + Math.round(oH(i, 42) * (S.h - S.gy - 3)); P.s(x, y, oH(i, 43) > .5 ? C[4] : C[1]); } for (let i = 0; i < S.w / 60; i++) { const x = Math.round(oH(i, 45) * S.w), y = S.gy + 8 + Math.round(oH(i, 46) * 26); if (i % 2) { P.r(x, y, 4, 2, PK[3]); P.r(x + 1, y - 1, 2, 1, PK[4]); P.s(x + 1, y + 1, PK[2]); P.s(x + 3, y + 1, PK[2]); } else { P.r(x, y, 3, 1, N[5]); P.s(x + 1, y - 1, N[5]); P.s(x + 1, y + 1, N[4]); } } },
@@ -19198,11 +19255,17 @@ const OGR = {
   cobble(S, P, C = [OQ.V[0], OQ.S[0], OQ.S[1], OQ.S[2], OQ.S[3]]) { const rh = 6; for (let y = S.gy; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = y - S.gy; if (q < 4) { P.s(x, y, q === 0 ? C[4] : q === 3 ? C[0] : (x % 24) === 0 ? C[1] : C[3]); continue; } const r = Math.floor((q - 4) / rh), w = 11 + (r % 3), a = x + (r % 2) * 6 + r * 3, u = a % w, v = (q - 4) % rh, id = oH(Math.floor(a / w), r, 3), e = u === 0 || v === rh - 1 || ((u === 1 || u === w - 1) && (v === 0 || v === rh - 2)); P.s(x, y, e ? C[0] : v === 0 ? C[id > .6 ? 4 : 3] : id > .7 ? C[3] : id > .25 ? C[2] : C[1]); } },
   wood(S, P, C = [OQ.K[2], OQ.K[3], OQ.K[4], OQ.K[5], OQ.K[6]]) { for (let y = S.gy; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = y - S.gy, rh = 9, r = Math.floor(q / rh), v = q % rh, a = x + r * 37, w = 74, id = oH(Math.floor(a / w), r, 5), g = oN(x / 16, r * 9 + v * .8, 3); P.s(x, y, q === 0 ? C[4] : v === rh - 1 || a % w === 0 ? C[0] : v === 0 ? C[3] : g > .68 ? C[1] : id > .6 ? oMix(C[2], C[3], .5) : id > .3 ? C[2] : oMix(C[1], C[2], .5)); } },
   floor(S, P, C = [OQ.V[0], OQ.V[1], OQ.V[2], OQ.P[1], OQ.P[2]]) { const cx = S.X(480); for (let y = S.gy; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = y - S.gy, z = 1 / (q + 7), gx = Math.abs((((x - cx) * z * 2.6) % 1 + 1) % 1), rows = [3, 8, 16, 28, 45, 68, 98, 140], on = rows.includes(q) || gx < z * 2.2; P.s(x, y, q === 0 ? C[4] : q === 1 ? C[3] : on ? (q < 30 ? C[2] : C[1]) : C[0]); } },
-  lava(S, P) { const { R, Y, V, P: PK } = OQ; for (let y = S.gy; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = y - S.gy, n = oN(x / 14 + oN(x / 9, y / 6, 2) * 2, y / 5, 9); P.s(x, y, q === 0 ? Y[3] : q < 3 ? Y[2] : n > .74 ? V[0] : n > .66 ? R[0] : n > .5 ? R[1] : n > .36 ? R[2] : n > .28 ? R[3] : Y[2]); } S.life.push((t, sx, sy) => { for (let i = 0; i < 26; i++) { const T = 1.6 + oH(i, 3), f = ((t + i * .41) % T) / T, n = Math.floor((t + i * .41) / T), x = oH(i, n) * OW.w, y = S.gy + 2 + oH(i, n, 2) * 30; const r = Math.round(1 + f * 4); if (f < .7) { oM(OP.Y[2], x - r + sx, y - r + sy, r * 2, r); oM(OP.Y[3], x - r + 1 + sx, y - r + sy, 1, 1); } else { oM(OP.Y[3], x - r - 2 + sx, y - r - 2 + sy); oM(OP.Y[3], x + r + 1 + sx, y - r - 3 + sy); oM(OP.Y[2], x + sx, y - r - 4 + sy); } } }); },
+  // the heat wanders, one picture out of eight at a time
+  lava(S, P) {
+    const w = S.w, H = Math.max(1, S.h - S.gy), C = OMOLT, heat = new Float32Array(w * H), warm = new Float32Array(w * H), F = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { const i = y * w + x; heat[i] = oHeat(x, y, w) - y / H * .6; warm[i] = oN(x / 70, y / 26, 12) + x / w * 2; }
+    for (let f = 0; f < 8; f++) { const Q = new OPaint(w, H); for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { const i = y * w + x; Q.d[i] = C[y === 0 ? 9 : clamp(Math.floor(heat[i] + Math.sin((warm[i] * 2 + f / 8) * 6.283) * .8 + (OB4[(y & 3) * 4 + (x & 3)] - .5) * .7), y < 2 ? 8 : 0, 9)]; } F.push(Q.out()); if (!f) for (let i = 0; i < Q.d.length; i++) P.d[S.gy * w + i] = Q.d[i]; }
+    S.life.push((t, sx, sy) => { mainCtx.drawImage(F[Math.floor(t * 5) % 8], sx, S.gy + sy); for (let i = 0; i < 26; i++) { const T = 1.6 + oH(i, 3), f = ((t + i * .41) % T) / T, n = Math.floor((t + i * .41) / T), x = oH(i, n) * OW.w, y = S.gy + 2 + oH(i, n, 2) * Math.min(H - 4, 44), r = Math.round(1 + f * 4); if (f < .7) { oM(OP.R[2], x - r - 1 + sx, y - r + sy, r * 2 + 2, r + 1); oM(OP.Y[2], x - r + sx, y - r - 1 + sy, r * 2, r + 1); oM(OP.Y[3], x - r + 1 + sx, y - r + sy, 2, 1); } else { const u = (f - .7) * 30; oM(OP.Y[3], x - r - 2 + sx, y - r - 2 - u + sy); oM(OP.Y[3], x + r + 1 + sx, y - r - 3 - u + sy); oM(OP.Y[2], x + sx, y - r - 4 - u * 1.4 + sy, 1, 2); } } });
+  },
 };
 // soft uneven bands from light at the top to dark
 function oLay(S, P, C, lip) { for (let y = S.gy; y < S.h; y++) for (let x = 0; x < S.w; x++) { const q = y - S.gy, n = oN(x / 16, y / 4, 11), m = (OB4[(y & 3) * 4 + (x & 3)] - .5) * 9; P.s(x, y, q < lip ? C[4] : q + m < 30 * OW.k ? (n > .7 ? C[4] : C[3]) : q + m < 90 * OW.k ? (n > .7 ? C[3] : C[2]) : n > .7 ? C[2] : C[1]); } }
-function oFloor(S, want) { const kind = want || oGround((level.ground || ['#5cbf4a'])[0]); if (kind === 'grass') return oGrass(S); const P = new OPaint(S.w, S.h); (OGR[kind] || OGR.rock)(S, P); S.add(P); }
+function oFloor(S, want) { const kind = want || oGround((level.ground || ['#5cbf4a'])[0]); if (kind === 'grass') return oGrass(S); const P = new OPaint(S.w, S.h); (OGR[kind] || OGR.rock)(S, P); S.add(P, 0, kind === 'lava'); }
 // ---- trampoline, crane and other props ----
 // Drawn on vx in exact pixels with palette colors, so oFlush() leaves them alone. Pictures that don't change are kept.
 const oArt = new Map();
@@ -19348,26 +19411,26 @@ function oRail() {
     }
   });
 }
-// lava or water that climbs the screen, from one window edge to the other. y: the surface, in game units
-function oRise(y, sea) {
+// lava, water (sea = 1) or milk (2) that climbs the screen, from x0 or the window's edge on. y: the surface, in game units
+function oRise(y, sea, x0) {
   oPx((X, Y, z) => {
     const w = OW.w + 24, h = Math.max(8, OW.h + 8), top = Y(y), { R, Y: Yl, V, B } = OQ, still = Math.round(Math.sin(G.t * .5) * 8) - 12;
-    const art = oKeep(`rise${sea ? 1 : 0}|${w}|${h}`, () => {
+    const art = oKeep(`rise${+sea || 0}|${w}|${h}`, () => {
       const P = new OPaint(w, h, true);
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
         const n = oN(i / 16 + oN(i / 9, j / 6, 2) * 2, j / 6, 9), deep = Math.min(.3, j / 420);
-        P.s(i, j, sea ? (j < 2 ? B[6] : j < 4 ? B[5] : n - deep > .62 ? B[4] : n < .3 + deep ? B[2] : B[3])
-          : j === 0 ? OQ.K[0] : j === 1 ? Yl[3] : j < 4 ? Yl[2] : j < 6 ? R[3] : n + deep > .78 ? R[0] : n + deep > .5 ? R[1] : n + deep > .3 ? R[2] : R[3]);
+        P.s(i, j, sea === 2 ? (j === 0 ? OQ.S[3] : j < 3 ? OQ.S[5] : n > .8 && j > 5 ? OQ.K[8] : n < .17 + deep * .3 && j > 5 ? B[6] : (i * 7 + j * 13) % 611 === 0 ? OQ.K[5] : OQ.S[5]) : sea ? (j < 2 ? B[6] : j < 4 ? B[5] : n - deep > .62 ? B[4] : n < .3 + deep ? B[2] : B[3])
+          : j === 0 ? OQ.K[0] : j === 1 ? Yl[3] : j < 4 ? Yl[2] : j < 6 ? R[3] : OMOLT[clamp(Math.floor(oHeat(i, j, w) + .3 + (OB4[(j & 3) * 4 + (i & 3)] - .5) * .7), 0, 8)]);
       }
       return P.out();
     });
-    if (sea) ctx.globalAlpha = .85;
+    const X0 = x0 == null ? 0 : Math.max(0, X(x0)); if (sea && sea !== 2 && x0 == null) ctx.globalAlpha = .85;
     // the surface rolls in whole-pixel steps
     const at = x => Math.round((Math.sin(x / 38 + G.t * 2.4) + Math.sin(x / 17 - G.t * 1.7) * .4) * 3);
-    for (let x = 0, a = at(0); x < OW.w;) { let e = x + 1, b = a; while (e < OW.w && (b = at(e)) === a) e++; ctx.drawImage(art, x - still, 0, e - x, h, x, top + a, e - x, h); x = e; a = b; }
+    for (let x = X0, a = at(X0); x < OW.w;) { let e = x + 1, b = a; while (e < OW.w && (b = at(e)) === a) e++; ctx.drawImage(art, x - still, 0, e - x, h, x, top + a, e - x, h); x = e; a = b; }
     ctx.globalAlpha = 1;
-    for (let i = 0; i < 22; i++) {
-      const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = Math.round(oH(i, Math.floor(q)) * OW.w), r = Math.round(1 + f * 4), yy = top + at(x) + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
+    if (sea !== 2) for (let i = 0; i < 22; i++) {
+      const T = 1.7 + oH(i, 3), q = (G.t + i * .43) / T, f = q % 1, x = X0 + Math.round(oH(i, Math.floor(q)) * (OW.w - X0)), r = Math.round(1 + f * 4), yy = top + at(x) + (sea ? 10 + Math.round(oH(i, 7) * 40 - f * 8) : 0);
       if (sea) oF(OP.B[5], x, yy, 2 + (i & 3), 1);
       else if (f < .7) { oF(OP.Y[2], x - r, yy - r, r * 2, r + 1); oF(OP.Y[3], x - r + 1, yy - r, 1, 1); }
       else for (const [dx, dy] of [[-r - 2, -r - 2], [r + 1, -r - 3], [0, -r - 5]]) oF(OP.Y[2], x + dx, yy + dy - Math.round((f - .7) * 10), 1, 1);
@@ -19401,6 +19464,123 @@ function oStorm() {
 function oCloud(x, y, s) {
   const L = (oScene && oScene.clouds) || []; if (!L.length) return;
   oPx((X, Y, z) => { const w = z(160 * s); let b = L[0].c; for (const q of L) if (Math.abs(q.c.width - w) < Math.abs(b.width - w)) b = q.c; ctx.globalAlpha = 1; ctx.drawImage(b, X(x + 28 * s) - (b.width >> 1), Y(y) - (b.height >> 1)); });
+}
+// ---- the big props of single levels, painted ---- each stands exactly where the plain one stands
+// leaves in the shape of a list of circles (game units). o: deep = how dark it gets away from the light, bloom = flowers
+function oLeaves(pts, o = {}) {
+  oPx((X, Y, z, k) => {
+    const m = 4, x0 = Math.max(-m, X(Math.min(...pts.map(q => q[0] - q[2]))) - m), x1 = Math.min(OW.w + m, X(Math.max(...pts.map(q => q[0] + q[2]))) + m), y0 = Math.max(-m, Y(Math.min(...pts.map(q => q[1] - q[2]))) - m), y1 = Math.min(OW.h + m, Y(Math.max(...pts.map(q => q[1] + q[2]))) + m), w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
+    const im = oKeep(`leaves${w}|${h}|${x0 - X(0)}|${y0 - Y(0)}`, () => {
+      const P = new OPaint(w, h, true), { G, T, P: PK } = OQ, C = [oMix(G[0], T[0], .4), G[0], G[1], G[2], G[3], G[4]], q = pts.map(([x, y, r]) => [X(x) - x0, Y(y) - y0, r * k]), S0 = X(0) - x0, step = 13, puffs = [];
+      const inside = (x, y, g) => q.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < (r + g) ** 2);
+      for (const [a, b, r] of q) P.ball(a, b, r + 1.5, r + 1.5, [C[0]], { rough: .16, seed: 3 });
+      // clumps of leaves, the ones in front lower down
+      for (let j = -1; j * step * .8 < h + step; j++) for (let i = Math.floor(-S0 / step) - 1; i * step + S0 < w + step; i++) { const a = i * step + S0 + (j & 1) * step * .5 + (oH(i, j, 5) - .5) * 9, b = j * step * .8 + (oH(i, j, 6) - .5) * 8, r = step * (.55 + oH(i, j, 7) * .45); if (inside(a, b, -3)) puffs.push([a, b, r, i * 7 + j]); }
+      if (!o.under) puffs.reverse();
+      // light falls on the top of the whole thing, and clump by clump
+      const lit = (a, b) => { let t = 1e9; for (const [c, d, r] of q) { const e = r * r - (a - c) ** 2; if (e > 0) t = Math.min(t, d - Math.sqrt(e)); } return o.under ? clamp((h - b) / (h * .7), 0, 1) : clamp((b - t) / (h * 1.35), 0, 1); };
+      for (const [a, b, r, s] of puffs) { const d = lit(a, b), R = C.slice(d > .8 ? 0 : 1, d > .62 ? 4 : d > .26 ? 5 : 6); P.ball(a, b + 1, r + 1, r + 1, [d > .6 ? C[0] : C[1]], { rough: .4, seed: s }); P.ball(a, b, r, r * .9, R, { rough: .55, seed: s, dither: .08 }); }
+      for (let i = 0; i < w * h / 60; i++) { const x = Math.floor(oH(i, 1, 9) * w), y = Math.floor(oH(i, 2, 9) * h), c = C.indexOf(P.g(x, y)); if (c < 1) continue; const a = C[Math.min(5, c + 1)], b = C[c - 1]; P.s(x, y, a); P.s(x + 1, y, a); if (P.g(x + 2, y + 1)) P.s(x + 2, y + 1, b); P.s(x, y + 1, b); }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!P.g(x, y)) continue; const e = (oH(x >> 1, y >> 1, 8) - .5) * 4; if (!inside(x, y, e)) P.s(x, y, inside(x, y, e + 2) ? C[0] : 0); }
+      if (o.bloom) for (let i = 0; i < w * h / 1500; i++) { const x = Math.floor(oH(i, 3, 9) * w), y = Math.floor(oH(i, 4, 9) * h); if (!inside(x, y, -5)) continue; P.r(x - 2, y - 1, 5, 4, C[0]); P.r(x - 1, y - 2, 3, 6, C[0]); for (const [a, b] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) P.s(x + a, y + b, PK[3]); for (const [a, b] of [[-1, 1], [1, 1]]) P.s(x + a, y + b, PK[1]); P.s(x, y, OQ.Y[2]); }
+      return P.out();
+    });
+    ctx.drawImage(im, x0, y0);
+  });
+}
+// the treetops over Jungle Vines: up to the top of the window, with loose strands at the edge
+function oCanopy() {
+  const top = -OW.oy / OW.k - 60, a = -OW.ox / OW.k - 60, b = W - a, L = [];
+  for (let x = Math.floor(a / 70) * 70; x < b; x += 70) { L.push([x, -6, 40], [x + 35, 10, 30]); for (let y = -46; y > top; y -= 46) L.push([x, y, 48], [x + 35, y + 10, 44]); }
+  oPx((X, Y, z) => { const { G } = OP; for (let x = Math.floor(a / 23) * 23, i = 0; x < b; x += 23, i++) { const l = z(10 + oH(x, 5) * 44), X0 = X(x), y = Y(28); for (let j = 0; j < l; j++) { const s = Math.round(Math.sin(j / 7 + x) * 1.6); oF(G[j > l - 4 ? 3 : 1], X0 + s, y + j, 1, 1); if (j % 5 === 2) oF(G[2 + (x & 1)], X0 + s + (j % 10 === 2 ? 1 : -2), y + j, 2, 1); } } });
+  oLeaves(L, { under: 1, bloom: 1 });
+}
+// the trees that hold up trampolines in the jungle
+function oHedge(b, floor) {
+  const cx = (b.x1 + b.x2) / 2, pts = [];
+  oPx((X, Y, z) => { const x = X(cx), w = z(18), y0 = Y(b.y + 90), y1 = Y(floor) + 2, { K } = OP; oF(K[0], x - w - 1, y0, w * 2 + 3, y1 - y0); for (let i = -w; i <= w; i++) { const u = i / w; oF(u > .6 ? K[1] : u > .1 ? K[2] : u > -.6 ? K[3] : K[4], x + i, y0, 1, y1 - y0); } for (let i = 0; i < 26; i++) oF(K[1 + (i & 1)], x - w + Math.floor(oH(i, 1) * w * 1.8), y0 + Math.floor(oH(i, 2) * (y1 - y0)), 1, 4); });
+  for (let x = b.x1 - 26; x <= b.x2 + 26; x += 38) pts.push([x, b.y + 50, 32], [x + 19, b.y + 76, 30], [x, b.y + 104, 30], [x + 19, b.y + 132, 28], [x, b.y + 158, 26]);
+  oLeaves(pts, { bloom: 1 });
+}
+// Painted surfaces for flat shapes: use oTex(kind, color) where a shape would get a plain color. The shape stays the game's own,
+// and so does the color in the other looks. x, y: the place the picture belongs to, when the shape moves.
+function oTex(kind, col, x = 0, y = 0) {
+  if (ctx !== vx) return col;
+  const c = oKeep(`tex${kind}${col}`, () => {
+    const Z = kind === 'ice' ? 160 : 96, P = new OPaint(Z, Z), [a, b, c, d, e] = oRamp(col).map(oC), M = oMix;
+    for (let y = 0; y < Z; y++) for (let x = 0; x < Z; x++) {
+      const w = (u, v, s) => { const X = u * Z, f = x / Z, g = y / Z, q = (i, j) => oN(f * u + i * u, g * v + j * v, s); return q(0, 0) * (1 - f) * (1 - g) + q(-1, 0) * f * (1 - g) + q(0, -1) * (1 - f) * g + q(-1, -1) * f * g; }; // noise that meets itself at the edges
+      let q = c;
+      if (kind === 'ice') { const u = x + (y >> 1), v = x * 2 + 480 - y, f = (Math.floor(u / 40) * 2 + Math.floor(v / 80) * 3) % 5; q = [OQ.B[6], OQ.S[5], M(OQ.B[5], OQ.B[6], .5), OQ.B[6], OQ.B[5]][f]; if (u % 40 === 0 || v % 80 < 2) q = OQ.S[5]; else if (u % 40 === 1 && y % 80 < 50) q = OQ.B[5]; if (oH(x >> 1, y >> 1, 4) > .995) q = OQ.B[4]; }
+      else if (kind === 'rock') { const r = Math.floor((y + w(4, 6, 2) * 16) / 12), n = w(12, 16, 4); q = n > .62 ? d : n < .36 ? b : c; if ((y + Math.floor(w(4, 6, 2) * 16)) % 12 === 0) q = r & 1 ? b : a; }
+      else if (kind === 'hay') { const n = oH(x + (y >> 3), y >> 2, 3), g = (x * 2 + Math.floor(y / 6) * 5 + (oH(y >> 2, x >> 3) * 5 | 0)) % 9; q = g < 2 ? b : g === 4 ? d : n > .86 ? e : n < .1 ? a : c; }
+      P.s(x, y, q);
+    }
+    return P.out();
+  }), p = c.pat || (c.pat = vx.createPattern(c, 'repeat'));
+  // one pixel of the picture on one pixel of the screen, whatever the zoom
+  p.setTransform(new DOMMatrix([1 / OM.a, 0, 0, 1 / OM.d, (Math.round(OM.a * x + OM.e) - OM.e) / OM.a, (Math.round(OM.d * y + OM.f) - OM.f) / OM.d])); return p;
+}
+// a crocodile, mouth to the right. bite: 0 shut to 1 wide open
+function oCroc(x, y, d, bite) {
+  const L = oZ(92), h = oZ(17), b = Math.round(bite * 3), im = oKeep(`croc${L}|${b}|${d}`, () => {
+    const P = new OPaint(L, h * 2 + 4, true), { G, K, S: N, Y } = OQ, C = [G[0], G[1], G[2], G[3], G[4]], at = h + 2, X = u => d > 0 ? u : L - 1 - u, jaw = Math.round(L * .62), px = (u, v, c) => P.s(X(u), v, c);
+    for (let u = 1; u < L - 1; u++) { const q = u / L, up = q > .62 ? h * (.42 - (q - .62) * .5) : h * (.2 + .62 * Math.sin(Math.min(1, q / .5) * Math.PI / 2)), lift = u > jaw ? Math.round((u - jaw) / 5 * b) : 0, t = Math.round(at - up); for (let v = t; v < at; v++) px(u, v - lift, v === t ? C[4] : v < t + 2 ? C[3] : (u * 3 + v * 5) % 11 < 2 ? C[1] : C[2]); px(u, t - 1 - lift, K[0]);
+      if (u > jaw) { px(u, at - lift, u % 4 < 2 ? N[5] : lift ? OQ.R[1] : K[0]); if (lift) for (let v = at - lift + 1; v < at + 1; v++) px(u, v, OQ.R[v < at - 1 ? 0 : 1]); for (let v = at + 1; v < at + 4; v++) px(u, v, v === at + 1 ? C[3] : C[1]); if (u === L - 2) for (let v = t - 1; v < at + 4; v++) px(u, v - (v < at ? lift : 0), K[0]); } else for (let v = at; v < at + 4; v++) px(u, v, G[4]);
+      if (u < jaw - 6 && u % 6 < 3) for (let v = 0; v < 3 - (u % 6); v++) px(u, t - 1 - v, v === 2 - (u % 6) ? K[0] : C[1]); }
+    const e = jaw - 2, t = Math.round(at - h * .82); for (let j = -5; j < 1; j++) for (let i = -1; i < 7; i++) px(e + i, t + j + 1, i < 0 || i > 5 || j < -4 ? K[0] : i > 1 && i < 5 && j < -1 ? (i > 2 && j > -4 ? K[0] : Y[3]) : C[3]);
+    return P.out();
+  });
+  oPx((X, Y) => ctx.drawImage(im, X(x) - (im.width >> 1), Y(y) - h));
+}
+// one of the circus crowd: a small cat in a party hat
+function oFan(x, y, i) {
+  const r = oZ(10), im = oKeep(`fan${r}|${i % 20}`, () => {
+    const P = new OPaint(r * 2 + 5, r * 4 + 3, true), c = OCOAT[['gray', 'cream', 'tux', 'brown', 'lilac'][i % 5]].map(oRef), H = [OQ.Y, OQ.B, OQ.P, OQ.G][i % 4], m = r + 2, y0 = r * 2 + 2, up = r + 3, w0 = Math.max(2, r * .55);
+    for (const e of [-1, 1]) for (let j = 0; j < r; j++) { const w = Math.round(j * .5); for (let q = -w - 1; q <= w + 1; q++) P.s(Math.round(m + e * r * .62) + q, y0 - r - 1 + j, Math.abs(q) > w || !j ? c[0] : c[1]); }
+    P.ball(m, y0 + 1, r + 1, r, [c[0]]); P.ball(m, y0 + 1, r, r - 1, [c[1], c[2], c[3], c[3]]); P.ball(m, y0 + r * .5, r * .55, r * .4, [c[4]]);
+    for (const e of [-1, 1]) P.r(Math.round(m + e * r * .45), y0, 1, 2, OQ.K[0]); P.s(m, y0 + Math.round(r * .35), c[6]);
+    for (let j = 0; j < up; j++) { const w = Math.round(j / up * w0); for (let q = -w - 1; q <= w + 1; q++) P.s(m + q, y0 - r - up + 3 + j, Math.abs(q) > w ? OQ.K[0] : (j + q) % 4 === 0 ? OQ.S[5] : H[2]); } P.r(m - 1, y0 - r - up + 1, 2, 2, OQ.S[5]);
+    return P.out();
+  });
+  oPx((X, Y) => ctx.drawImage(im, X(x) - (im.width >> 1), Y(y) - (im.height >> 1)));
+}
+// the sleeping giant: a jumper like a hillside, a beard, and a cat who found the warmest spot. open: 0 asleep, .35 peeking, 1 awake
+function oGiant(gx, gy, open, snore) {
+  oPx((X, Y, z, k) => {
+    const x0 = X(gx - 150), y0 = Y(gy - 175), eye = open === 1 ? 2 : open ? 1 : 0, w = z(340), h = Y(GROUND) - y0, cx = X(gx) - x0, cy = Y(gy) - y0;
+    ctx.drawImage(oKeep(`giant${w}|${h}|${eye}|${cx}`, () => {
+      const P = new OPaint(w, h, true), { K, P: PK, B, S: N, V, R } = OQ, I = K[0], q = v => v * k, SK = [K[4], K[5], K[6], K[7], K[7]], HR = [K[0], K[1], K[2], K[3], K[4]], JU = [V[0], B[1], oMix(B[1], N[1], .5), N[1], N[2], N[3]];
+      const egg = (x, y, rx, ry, ramp, o) => { P.ball(cx + q(x), cy + q(y), q(rx) + 1.6, q(ry) + 1.6, [I]); P.ball(cx + q(x), cy + q(y), q(rx), q(ry), ramp, o); };
+      // the body: knitted, with a pattern across the chest
+      egg(24, 190, 156, 150, JU, { dither: .1 });
+      const inB = (x, y) => ((x - cx - q(24)) / q(155)) ** 2 + ((y - cy - q(190)) / q(149)) ** 2 < 1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!inB(x, y)) continue; const c = JU.indexOf(P.g(x, y)); if (c < 0) continue; const u = (x - cx - q(24)) / q(155), yy = Math.round(y + u * u * q(30)), row = yy % 4, s = (x + (yy >> 2 & 1) * 2) % 4; if (row === 0) P.s(x, y, JU[Math.max(0, c - 1)]); else if (row === 2 && s === 0 && c < 5) P.s(x, y, JU[c + 1]); const v = (yy - cy - q(130)) / q(1); if (v > 0 && v < 34) { const e = Math.floor(v / 6), a = Math.abs(((x + 400) % 22) - 11); if (e === 0 || e === 5) P.s(x, y, c > 2 ? PK[2] : PK[1]); else if (a < 6 - Math.abs(v - 17) / 3) P.s(x, y, c > 2 ? K[8] : K[6]); } }
+      // ear, head, cheeks
+      egg(104, 8, 20, 28, SK); P.ball(cx + q(102), cy + q(8), q(9), q(16), [K[4], K[5]]);
+      egg(0, 0, 110, 125, SK, { dither: .12 });
+      for (const [a, b] of [[-74, 40], [44, 42]]) P.ball(cx + q(a), cy + q(b), q(17), q(11), [oMix(K[6], PK[2], .55), oMix(K[6], PK[3], .6)]);
+      // hair on top, and the beard he sleeps on
+      const tuft = (n, f, r0, sd) => { const L = []; for (let i = 0; i < n; i++) L.push([...f(i / (n - 1), i), r0 * (.8 + oH(i, sd) * .5)]); for (const [a, b, r] of L) P.ball(cx + q(a), cy + q(b), q(r) + 1.5, q(r) + 1.5, [I], { rough: .2, seed: sd }); for (const [a, b, r] of L) P.ball(cx + q(a), cy + q(b), q(r), q(r), HR, { rough: .5, seed: sd + a }); };
+      tuft(15, u => [-108 + u * 218, 66 + Math.sin(u * Math.PI) * 62], 17, 4); tuft(12, u => [-88 + u * 176, 80 + Math.sin(u * Math.PI) * 26], 15, 9);
+      tuft(14, u => [-104 + u * 206, -70 - Math.sin(u * Math.PI) * 58], 19, 2); tuft(9, u => [-80 + u * 170, -84 - Math.sin(u * Math.PI) * 14], 17, 7);
+      for (let i = 0; i < 240; i++) { const x = Math.floor(oH(i, 1, 3) * w), y = Math.floor(oH(i, 2, 3) * h), c = HR.indexOf(P.g(x, y)); if (c < 1) continue; for (let j = 0; j < 4; j++) if (HR.indexOf(P.g(x + (j >> 1), y + j)) > 0) P.s(x + (j >> 1), y + j, HR[i & 1 ? Math.min(4, c + 1) : c - 1]); }
+      // brows, eyes, nose
+      for (const e of [-50, 10]) {
+        const ex = cx + q(e), ey = cy + q(-20), rx = q(22);
+        if (eye) { const ry = q(eye === 2 ? 20 : 10); P.ball(ex, ey, rx + 1.5, ry + 1.5, [I]); P.ball(ex, ey, rx, ry, [K[7], N[5], N[5]]); const pr = eye === 2 ? q(10) : q(8); P.ball(ex - q(6), ey, pr, Math.min(pr, ry), [eye === 2 ? R[2] : I]); P.ball(ex - q(6), ey, q(4), Math.min(q(4), ry), [I]); P.s(Math.round(ex - q(9)), Math.round(ey - q(4)), N[5]); if (eye === 1) for (let i = -rx; i <= rx; i++) for (let j = 0; j < q(6); j++) P.s(Math.round(ex + i), Math.round(ey - ry - 1 + j), j > q(6) - 1.5 ? I : K[5]); }
+        else { for (let i = -Math.round(rx); i <= rx; i++) { const c = Math.round(q(7) * (1 - (i / rx) ** 2)); P.r(Math.round(ex + i), Math.round(ey + c), 1, 2, I); P.s(Math.round(ex + i), Math.round(ey + c - 1), K[4]); if (i % 5 === 0) P.r(Math.round(ex + i), Math.round(ey + c + 2), 1, 2, I); } }
+        const up = eye === 2 ? -10 : 0; for (let i = -Math.round(rx * 1.2); i <= rx * 1.2; i++) { const a = Math.round(q(-26 + up) + (eye === 2 ? (e < -20 ? i : -i) * .28 : -(1 - (i / rx) ** 2) * q(5))), t = Math.round(q(9) * (1 - (i / rx / 1.3) ** 4)); for (let j = 0; j < t; j++) P.s(Math.round(ex + i), Math.round(ey + a + j), j === 0 ? HR[3] : j === t - 1 ? HR[0] : HR[2]); }
+      }
+      egg(-24, 20, 25, 20, [K[4], K[5], K[6], K[7], K[8]]); P.ball(cx + q(-34), cy + q(31), q(5), q(3.4), [K[2]]); P.ball(cx + q(-14), cy + q(31), q(5), q(3.4), [K[2]]);
+      return P.out();
+    }), x0, y0);
+    // the mouth, and the bubble that comes and goes with every snore
+    const m = snore == null ? 5 : 9 + Math.round(snore * 5), mx = X(gx - 20), my = Y(gy + 62), a = z(28), b = z(m), { K, R, P: PK, B, S: N } = OP;
+    for (let j = -b - 1; j <= b + 1; j++) { const e = Math.sqrt(Math.max(0, 1 - (j / (b + 1.4)) ** 2)), u = Math.round((a + 1) * e), v = Math.abs(j) <= b ? Math.round(a * Math.sqrt(Math.max(0, 1 - (j / (b + .4)) ** 2))) - 1 : 0; oF(K[0], mx - u, my + j, u * 2 + 1, 1); if (v > 0) oF(j < -b * .35 && snore != null ? N[5] : j > b * .3 ? PK[1] : R[0], mx - v, my + j, v * 2 + 1, 1); }
+    if (snore != null) { const r = z(5 + snore * 21), bx = X(gx - 46) - r, by = Y(gy + 36) + 2; for (let j = -r; j <= r; j++) { const e = Math.round(Math.sqrt(r * r - j * j)); oF(B[5], bx - e, by + j, 2, 1); oF(B[3], bx + e - 1, by + j, 2, 1); if (Math.abs(j) > r - 2) oF(B[j < 0 ? 5 : 3], bx - e, by + j, e * 2, 1); } if (r > 5) { oF(N[5], bx - (r >> 1), by - (r >> 1), 3, 2); oF(N[5], bx - (r >> 1) - 1, by - (r >> 1) + 2, 2, 2); } }
+    const c = oCat(open ? 'sit' : 'nap', 'tux', z(open ? 58 : 62), 0); ctx.drawImage(c, X(gx + 14) - (c.width >> 1), Y(gy - 140) - c.height + z(6));
+  });
 }
 // ---- score strip, banners and the pause screen ----
 const OHEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
@@ -19450,7 +19630,7 @@ const oTitle = () => !$('#menu').hidden;
 // on the title screen the world moves over, so the trampoline bounces beside the panel instead of behind it
 function oTitleView(vw, vh) {
   OW.title = oTitle(); const b = oTopBed(); if (!OW.title || !b) return;
-  const bw = b.x2 - b.x1, x0 = OW.tall ? 0 : OW.pw + 14, x1 = vw, floor = OW.tall ? vh * .4 : vh - Math.max(22, vh * .1);
+  const bw = b.x2 - b.x1, x0 = OW.tall ? 0 : OW.pw + 14, x1 = vw, floor = OW.tall ? vh * .42 : vh - Math.max(5, vh * .045);
   scale = Math.max(.2, Math.min((x1 - x0) / Math.max(520, bw + 110), floor / 520));
   offX = (x0 + x1) / 2 - (b.x1 + b.x2) / 2 * scale; offY = floor - GROUND * scale;
   OW.free = [x0, x1];
@@ -19471,16 +19651,17 @@ function oTitleLife(dt) {
     const p = r.p.pelvis;
     if (p.y > b.y + 70 || Math.abs(p.x - mid) > half + 60) { if ((r.oOut = (r.oOut || 0) + dt) > 1.1) { const { team, kind } = r; removeRag(r); makeRag(team, kind, mid + rand(-.5, .5) * half, b.y - 330, 'stand'); } continue; }
     r.oOut = 0;
-    if (r.touch && (r.oHop = (r.oHop || rand(.05, .5)) - dt) <= 0) { r.oHop = rand(.08, .55); const d = Math.sign(mid - p.x) || 1, home = Math.abs(p.x - mid) > half * .55; pushBody(r, (home ? d : rand(-1, 1)) * rand(40, 130), -(Math.random() < .12 ? 800 : rand(360, 620)) * r.def.hop); if (home) r.face = d; }
+    if (r.touch && (r.oHop = (r.oHop || rand(.05, .5)) - dt) <= 0) { r.oHop = rand(.08, .55); const d = Math.sign(mid - p.x) || 1, home = Math.abs(p.x - mid) > half * .55; pushBody(r, (home ? d : rand(-1, 1)) * rand(40, 130), -(Math.random() < .1 ? 700 : rand(360, 590)) * Math.min(1, r.def.hop)); if (home) r.face = d; }
   }
 }
-// the name of the game, letter by letter, with a cat asleep on it
+// the name of the game, letter by letter, with a cat asleep on it: above the fighters' heads, and in front of them when they jump
 function oLogo() {
   if (!OW.title || !OW.free) return;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   const x0 = OW.free[0] * pr, x1 = OW.free[1] * pr, cx = (x0 + x1) / 2, t = performance.now() / 1000, A = oNorm($('#ttl1').textContent).toUpperCase(), B = 'BATTLE';
-  const top = Math.round(($('#hud').getBoundingClientRect().bottom + 6) * pr), room = OW.oy + oTopBed().y * OW.k - top;
-  let lv = 6; while (lv > 2 && (oWidth(vx, A, lv) + 9 * lv > x1 - x0 || lv * 23 > room * .62)) lv--;
+  let top = Math.round(($('#hud').getBoundingClientRect().bottom + 6) * pr), room = OW.oy + (oTopBed().y - 118) * OW.k - top;
+  let lv = 6; while (lv > 2 && (oWidth(vx, A, lv) + 9 * lv > x1 - x0 || lv * 25 > room)) lv--;
+  top += Math.max(0, Math.round((room - lv * 25) * .4));
   const row = (s, y, col, i0) => {
     let x = Math.round(cx - (oWidth(vx, s, lv) + (s.length - 1) * 2) / 2), L = [];
     [...s].forEach((ch, i) => { const q = (t * .9 - (i + i0) * .07) % 4.2, up = q > 0 && q < .5 ? Math.round(Math.sin(q / .5 * Math.PI) * lv * 2.4) : 0; L.push([ch, x, y - up]); x += oWidth(vx, ch, lv) + oGap(lv) + 2; });
@@ -19552,7 +19733,6 @@ function drawOrange() {
   vx.globalAlpha = 1; vx.imageSmoothingEnabled = true; vx.imageSmoothingQuality = 'high';
   mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.globalAlpha = 1; mainCtx.imageSmoothingEnabled = false;
   oBackdrop(sx, sy);
-  ctx = mainCtx; oLogo(); ctx = vx;
   mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.globalAlpha = 1; mainCtx.imageSmoothingEnabled = false;
   // the camera lands on whole pixels too, so the ground never crawls
   const world = () => ctx.setTransform(zk, 0, 0, zk, Math.round(OW.ox - cam.x * zk) + sx, Math.round(OW.oy - cam.y * zk) + sy);
@@ -19586,7 +19766,7 @@ function drawOrange() {
   drawMiniHud();
   if (G.paused && $('#confirm').hidden && playing()) drawPaused(); else drawToast();
   oFlush(false);
-  oShow();
+  oShow(); ctx = mainCtx; oLogo();
   if (flashT > 0) { mainCtx.fillStyle = `rgba(255,240,200,${Math.min(.6, flashT * 4)})`; mainCtx.fillRect(0, 0, OW.w, OW.h); }
   ctx = mainCtx;
 }
