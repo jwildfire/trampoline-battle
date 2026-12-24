@@ -1,5 +1,6 @@
 // Checks controller support with fake controllers (no real pad needed).
 // Run from the repo folder:  node tools/check-gamepad.mjs [chromium firefox webkit]
+// It plays in the Orange look; LOOK=comics (or arcade, crayon) checks another one.
 // Needs Playwright somewhere on disk; set PLAYWRIGHT_DIR to a folder whose node_modules has it
 // (default: ~/Documents/games/gameon). Nothing is installed. Screenshots go to SHOTS_DIR if it is set.
 import { createRequire } from 'node:module';
@@ -66,7 +67,7 @@ async function run(engine, base) {
   const newPage = async (settings, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...opts });
     await ctx.addInitScript(STUB);
-    await ctx.addInitScript(s => { localStorage.setItem('tb3-settings', JSON.stringify(s)); }, settings);
+    await ctx.addInitScript(s => { localStorage.setItem('tb3-settings', JSON.stringify(s)); }, process.env.LOOK ? { v4: true, ...settings, skin: process.env.LOOK } : settings);
     const page = await ctx.newPage(); watch(page);
     await page.goto(base + '/index.html');
     await page.waitForFunction(() => window.__tb && window.__tb.G);
@@ -391,10 +392,9 @@ async function run(engine, base) {
       await plug(page, 0); await tap(page, 0, DOWN);
       await tap(page, 0, RIGHT); await tap(page, 0, A);
       check('settings: More stuff opens by pad', await page.evaluate(() => !document.querySelector('#moreStuff').hidden));
-      // walk down to the Screen shake switch and turn it off
-      let found = false;
-      for (let k = 0; k < 12 && !found; k++) { await tap(page, 0, DOWN, 60); found = await page.evaluate(() => !!document.querySelector('#shakeSeg .gpf, #rumbleSeg .gpf')); }
-      for (let k = 0; k < 4 && !(await page.evaluate(() => !!document.querySelector('#shakeSeg [data-v="off"].gpf'))); k++) await tap(page, 0, (await page.evaluate(() => !!document.querySelector('#rumbleSeg .gpf'))) ? LEFT : RIGHT, 60);
+      // walk down row by row, looking left and right, to the Screen shake switch (the looks lay these rows out differently), and turn it off
+      const onOff = () => page.evaluate(() => !!document.querySelector('#shakeSeg [data-v="off"].gpf'));
+      for (let k = 0; k < 8 && !(await onOff()); k++) { await tap(page, 0, DOWN, 60); for (const d of [LEFT, RIGHT]) for (let j = 0; j < (d === LEFT ? 3 : 9) && !(await onOff()); j++) await tap(page, 0, d, 60); }
       check('settings: the pad reaches Screen shake: Off', await page.evaluate(() => !!document.querySelector('#shakeSeg [data-v="off"].gpf')), await focusId(page));
       await tap(page, 0, A);
       check('settings: A turns screen shake off', await page.evaluate(() => window.__tb.settings.shake === false && document.querySelector('#shakeSeg [data-v="off"]').getAttribute('aria-pressed') === 'true'));

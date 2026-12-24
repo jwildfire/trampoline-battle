@@ -67,7 +67,7 @@ In the party modes, jumping just as you land on a trampoline bounces you higher 
 - With a controller, buttons show A and B badges (A picks, B goes back); on the results box A is Rematch and B is Menu.
 - The on-screen touch buttons hide while a controller or the keyboard is in use, and come back with a touch.
 - **Screen shake** can be switched off in More stuff (next to controller rumble).
-- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file). Play every level for a few seconds with 2 and 4 players: `node tools/sweep-levels.mjs` (the looks take turns; `LOOK=orange` plays them all in that one).
+- Check controller support with fake controllers: `node tools/check-gamepad.mjs` (needs Playwright already on disk; see the top of the file). Play every level for a few seconds with 2 and 4 players: `node tools/sweep-levels.mjs` (the looks take turns). `LOOK=comics`, or any other look, runs either one in that look.
 
 ## Looks
 
