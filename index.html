@@ -17880,7 +17880,7 @@ function oResize(vw, vh) {
   OW.w = Math.ceil(vw * pr); OW.h = Math.ceil(vh * pr);
   cv.style.width = OW.w / pr + 'px'; cv.style.height = OW.h / pr + 'px';
   if (cv.width !== OW.w || cv.height !== OW.h) { cv.width = OW.w; cv.height = OW.h; }
-  if (oV.width !== OW.w || oV.height !== OW.h) { oV.width = OW.w; oV.height = OW.h; OW.ix = new Uint8Array(OW.w * OW.h); OW.al = new Uint8Array(OW.w * OW.h); }
+  if (oV.width !== OW.w || oV.height !== OW.h) { oV.width = OW.w; oV.height = OW.h; OW.ix = new Uint8Array(OW.w * OW.h); OW.al = new Uint8Array(OW.w * OW.h + 3 & ~3); OW.al4 = new Uint32Array(OW.al.buffer); }
   OW.seq++; oScene = null; oSpr.clear(); oTxt.clear();
 }
 
@@ -17889,30 +17889,37 @@ function oResize(vw, vh) {
 // back: scenery behind the action never uses the cats' own oranges.
 const OBACK = new Uint8Array(OPAL.length).map((_, i) => i); OP.O.forEach((h, i) => { OBACK[OPAL.indexOf(h)] = OPAL.indexOf(OP.K[3 + i]); }); OBACK[OPAL.indexOf(OP.Y[0])] = OPAL.indexOf(OP.K[3]);
 function oFlush(shade, fade, back) {
-  const w = OW.w, h = OW.h, n = w * h, img = vx.getImageData(0, 0, w, h), d = new Uint32Array(img.data.buffer), ix = OW.ix, al = OW.al;
-  let any = false, first = n, last = 0;
-  for (let i = 0; i < n; i++) {
-    const c = d[i];
-    if (c === 0) { al[i] = 0; continue; }
-    const a = c >>> 24;
-    let A = 255;
-    if (a < 250) {
-      // a soft edge becomes all or nothing; a real wash (its neighbors are just as see-through) stays a wash
-      let same = 0;
-      if (Math.abs((d[i - 1] >>> 24) - a) < 12) same++;
-      if (Math.abs((d[i + 1] >>> 24) - a) < 12) same++;
-      if (Math.abs((d[i - w] >>> 24) - a) < 12) same++;
-      if (Math.abs((d[i + w] >>> 24) - a) < 12) same++;
-      if (same < (fade ? 2 : 3)) { if (a < 120) { al[i] = 0; d[i] = 0; continue; } } else if (fade) { if (a < OB4[((i / w | 0) & 3) * 4 + ((i % w) & 3)] * 200 + 16) { al[i] = 0; d[i] = 0; continue; } } else if (a < 18) { al[i] = 0; d[i] = 0; continue; } else A = a;
+  const w = OW.w, h = OW.h, n = w * h, img = vx.getImageData(0, 0, w, h), d = new Uint32Array(img.data.buffer), two = new Float64Array(img.data.buffer, 0, n >> 1), ix = OW.ix, al = OW.al, al4 = OW.al4;
+  let first = n, last = -1;
+  al.fill(0);
+  // most of the canvas is empty: step over it two pixels at a time
+  for (let j = 0, m = n >> 1; j < m; j++) {
+    if (two[j] === 0) continue;
+    for (let i = j * 2, e = i + 2; i < e; i++) {
+      const c = d[i]; if (c === 0) continue;
+      const a = c >>> 24;
+      let A = 255;
+      if (a < 250) {
+        // a soft edge becomes all or nothing; a real wash (its neighbors are just as see-through) stays a wash
+        let same = 0;
+        if (Math.abs((d[i - 1] >>> 24) - a) < 12) same++;
+        if (Math.abs((d[i + 1] >>> 24) - a) < 12) same++;
+        if (Math.abs((d[i - w] >>> 24) - a) < 12) same++;
+        if (Math.abs((d[i + w] >>> 24) - a) < 12) same++;
+        if (same < (fade ? 2 : 3)) { if (a < 120) { d[i] = 0; continue; } } else if (fade) { if (a < OB4[((i / w | 0) & 3) * 4 + ((i % w) & 3)] * 200 + 16) { d[i] = 0; continue; } } else if (a < 18) { d[i] = 0; continue; } else A = a;
+      }
+      const p = oLUT[((c >> 9) & 0x7c00) | ((c >> 6) & 0x3e0) | ((c >> 3) & 31)];
+      // colors that are already ours were placed on purpose: no extra shading
+      ix[i] = OPAL32[p] === ((c | 0xff000000) >>> 0) ? p | 128 : back ? OBACK[p] : p; al[i] = A;
+      if (last < 0) first = i;
+      last = i;
     }
-    const p = oLUT[((c >> 9) & 0x7c00) | ((c >> 6) & 0x3e0) | ((c >> 3) & 31)];
-    // colors that are already ours were placed on purpose: no extra shading
-    ix[i] = OPAL32[p] === ((c | 0xff000000) >>> 0) ? p | 128 : back ? OBACK[p] : p; al[i] = A;
-    if (!any) { any = true; first = i; }
-    last = i;
   }
-  if (any) {
-    for (let i = first; i <= last; i++) {
+  const wipe = () => { vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, w, h); vx.restore(); };
+  if (last < 0) { wipe(); return; }
+  for (let q = first >> 2; q <= last >> 2; q++) {
+    if (al4[q] === 0) continue;
+    for (let i = q * 4, e = i + 4; i < e; i++) {
       const A = al[i]; if (!A) continue;
       let p = ix[i];
       if (p < 128) {
@@ -17924,11 +17931,11 @@ function oFlush(shade, fade, back) {
       } else p &= 127;
       d[i] = A === 255 ? OPAL32[p] : ((OPAL32[p] & 0xffffff) | (A << 24)) >>> 0;
     }
-    const y0 = Math.floor(first / w), y1 = Math.floor(last / w) + 1;
-    vx.putImageData(img, 0, 0, 0, y0, w, y1 - y0);
-    mainCtx.drawImage(oV, 0, y0, w, y1 - y0, 0, y0, w, y1 - y0);
-    vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0); vx.clearRect(0, 0, w, h); vx.restore();
   }
+  const y0 = Math.floor(first / w), y1 = Math.floor(last / w) + 1;
+  vx.putImageData(img, 0, 0, 0, y0, w, y1 - y0);
+  mainCtx.drawImage(oV, 0, y0, w, y1 - y0, 0, y0, w, y1 - y0);
+  wipe();
 }
 
 // ---- words ----
@@ -18856,7 +18863,7 @@ OSCENE.climb = S => {
   const day = OSKY[S.kind], ngt = OSKY.night, steps = 6, sky = []; for (let i = 0; i <= steps; i++) { const P = new OPaint(w, h), t = i / steps; P.sky([0, 1, 2, 3, 4, 5].map(j => oMix(day[Math.round(j / 5 * (day.length - 1))], ngt[Math.round(j / 5 * (ngt.length - 1))], t)), Y(-60), Y(620)); sky.push(P.out()); }
   const H = (c, t) => oHz(c, t, S), dark = S.kind === 'night' || S.kind === 'dusk'; S.pic = [];
   const lay = (par, f) => { const P = new OPaint(w, h); f(P); if (OTONE[S.kind]) P.map(OTONE[S.kind]); S.pic.push({ c: P.out(), par }); };
-  lay(.1, P => { oPeaks(S, P, 520, [[-260, 200, 180], [90, 240, 200], [360, 180, 170], [640, 260, 220], [900, 200, 180], [1200, 230, 200]], [H(V[2], .55), H(V[2], .62), H(V[3], .6), H(V[4], .6)], [H(N[5], .2), H(B[5], .3), H(B[4], .4)]); for (let y = Y(520); y < h; y++) P.r(0, y, w, 1, H(T[3], .5)); });
+  lay(.1, P => { oPeaks(S, P, 520, [[-260, 200, 180], [90, 240, 200], [360, 180, 170], [640, 260, 220], [900, 200, 180], [1200, 230, 200]], [H(V[2], .55), H(V[2], .62), H(V[3], .6), H(V[4], .6)], [H(N[5], .2), H(B[5], .3), H(B[4], .4)]); for (let y = Y(520); y < h; y++) P.r(0, y, w, 1, /day|mint/.test(S.kind) ? H(T[3], .5) : H(V[3], .62)); });
   lay(.2, P => { const f = oWave(w, [[500 * k, 18 * k, 1], [190 * k, 6 * k, 2]]); for (let i = 0; i < 16; i++) { const x = Math.round((i + oH(i, 3) * .7) / 16 * w); oTree(P, x, Math.round(Y(486) + f(x)) + 3, 40 + oH(i, 4) * 18, [T[1], T[2], T[3], T[4], Gr[5]].map(c => H(c, .3)), { wood: [2, 3, 3, 4].map(n => H(K[n], .3)) }); } P.hill(x => Y(486) + f(x), { body: H(T[3], .3), lip: H(T[4], .2), hi: H(T[4], .3), lo: H(T[3], .2), band: 4 }); });
   lay(.36, P => { const RF = [[V[1], V[2], V[3]], [T[1], T[2], T[3]], [PK[0], PK[1], PK[2]], [B[1], B[2], B[3]]], n = 13; for (let i = 0; i < n; i++) { const x = Math.round((i + .1) / n * w), ww = Math.round(w / n * .84), top = Y(500 + oH(i, 5) * 36), R = RF[i % 4]; P.r(x, top, ww, h - top, K[7]); P.r(x + Math.round(ww * .78), top, Math.round(ww * .22), h - top, K[6]); for (let j = 0; j < oZ(40); j++) { const q = 1 - j / oZ(40), a = Math.round((ww / 2 + 4) * (.2 + q * .8)); P.r(x + (ww >> 1) - a, top - j, a * 2, 1, j % 4 === 3 ? R[0] : j === 0 ? R[0] : R[1]); P.r(x + (ww >> 1) - a, top - j, Math.round(a * .7), 1, j % 4 === 3 ? R[1] : R[2]); } for (let yy = top + 8; yy < h; yy += 16) for (let a = 4; a < ww - 8; a += 12) { P.r(x + a - 1, yy - 1, 7, 9, K[4]); P.r(x + a, yy, 5, 7, dark || oH(a, yy) > .7 ? YL[2] : B[4]); } } });
   // clouds spread over the whole climb, and a friend in a balloon
