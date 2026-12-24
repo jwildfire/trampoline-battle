@@ -3514,7 +3514,7 @@ function raceDraw(layer) {
   if (layer === 'back') {
     const cam = G.cam, L = cam.x - 60 - oSide(), R = cam.x + W / cam.z + 60 + oSide(), bottom = G.killY + 600;
     const g0 = level.ground || ['#5cbf4a', '#3f9a33'];
-    if (ctx === vx) oRoad(L, R, bottom);
+    if (ctx === vx) oRoad();
     else for (const ln of T.lines) {
       if (!ln.length || ln[ln.length - 1][0] < L || ln[0][0] > R) continue;
       ctx.beginPath(); ctx.moveTo(ln[0][0], bottom);
@@ -18190,7 +18190,7 @@ Object.assign(vx, {
   fillRect(x, y, w, h) {
     if (OV.wide) {
       if (OV.skip && ((w >= 640 && h >= 80 && y > -30) || (w >= 960 && h <= 8) || (h >= 330 && w <= 60) || (w === 40 && h === 40 && y < 330))) return;
-      if (x <= 0 && x + w >= W && oHome()) { x = -3000; w = W + 6000; if (y + h >= H && y > 0) h += 2000; }
+      if (x <= 0 && x + w >= W && oHome()) { x = -3000; w = W + 6000; if (y + h >= H) { h += 2000; if (y <= 0) { y -= 2000; h += 2000; } } }
     }
     if (Math.abs(w * OM.a) > 60 && Math.abs(h * OM.d) > 60 && Math.abs(w * h * OM.a * OM.d) > 20000 && oBigRect(x, y, w, h)) return;
     oBoxed(x, y, w, h, 0); CP.fillRect.call(this, x, y, w, h);
@@ -19089,7 +19089,7 @@ function oSoilArt(d, g0, edgeC) {
     else if (grass) { P.r(x, 5, 1, 2, top[4]); P.r(x, 7, 1, n - 2, top[3]); P.r(x, 5 + n, 1, 3, top[2]); P.r(x, 8 + n, 1, 2, top[1]); P.s(x, 10 + n, m(L[0], V[0], .4)); if (oH(x, 9) > .8) { P.s(x, 3, top[4]); if (oH(x, 9) > .93) P.s(x, 2, top[3]); } }
     else { P.r(x, 5, 1, 2, C[4]); P.r(x, 7, 1, 2, C[2]); P.r(x, 9, 1, 1 + (r * 3 | 0), top[1]); }
   }
-  return P.out();
+  const c = P.out(); c.px = P.d; return c;
 }
 const G0id = () => G.mini && G.mini.id;
 // things that got buried: mostly stones, now and then a fish somebody finished
@@ -19101,39 +19101,37 @@ function oBuried(d, n) {
     else if (kind === 'bone') { P.line(11, 9, 24, 15, W[2], 3); for (const [x, y] of [[9, 9], [12, 6], [23, 17], [26, 14]]) P.ball(x, y, 2.6, 2.6, [W[1], W[2], W[3]]); P.rim(ink); }
     else if (kind === 'shell') { for (let a = 0; a < 15; a += .06) { const r = 1 + a * .56; P.r(Math.round(18 + Math.cos(a) * r), Math.round(12 + Math.sin(a) * r * .9), 2, 2, a % .7 < .16 ? W[0] : Math.sin(a) < 0 ? W[2] : W[1]); } P.rim(ink); }
     else { P.ball(18, 12, 7, 7, [[PK[1], PK[2], PK[3]], [B[2], B[3], B[4]], [T[1], T[2], T[3]]][f % 3]); for (let a = 0; a < 5; a++) P.line(12 + a, 8 + a * 2, 19 + a, 6 + a * 2, [PK[1], B[2], T[1]][f % 3]); P.line(24, 16, 32, 18, [PK[2], B[3], T[2]][f % 3]); P.rim(ink); }
-    return P.out();
+    const c = P.out(); c.px = P.d; return c;
     function m2(c) { return oMix(c, d === 'city' ? V[1] : K[3], .35); }
   });
 }
-function oRoad(L, R, bottom) {
-  const T = G.track, cam = G.cam, zk = OW.k * cam.z, g0 = level.ground || ['#5cbf4a', '#3f9a33'], d = level.deco || 'farm', M = oCTM(), key = `soil${g0[0]}|${level.edge}|${d}|${G0id() === 'zb_cookie'}`, W1 = OSOIL.w, art = oKeep(key, () => oSoilArt(d, g0[0], level.edge)), Z = art.height;
-  L = cam.x - (OW.ox + 4) / zk; R = cam.x + (OW.w - OW.ox + 4) / zk;
-  const gy = [], lines = T.lines.filter(ln => ln.length && ln[ln.length - 1][0] >= L - 60 && ln[0][0] <= R + 60); // the road's height at every column of the window
-  const at = u => { let y = null; for (const ln of lines) { if (u < ln[0][0] || u > ln[ln.length - 1][0]) continue; let i = 0; while (i < ln.length - 2 && ln[i + 1][0] < u) i++; const [x0, y0] = ln[i], [x1, y1] = ln[Math.min(i + 1, ln.length - 1)]; y = y0 + (y1 - y0) * (x1 === x0 ? 0 : clamp((u - x0) / (x1 - x0), 0, 1)); } return y; };
-  for (const ln of lines) {
-    const a = Math.max(0, Math.floor(M.a * ln[0][0] + M.e)), b = Math.min(OW.w, Math.ceil(M.a * ln[ln.length - 1][0] + M.e)); let i = 0;
-    for (let x = a; x < b; x++) { const u = (x + .5 - M.e) / M.a; while (i < ln.length - 2 && ln[i + 1][0] < u) i++; const [x0, y0] = ln[i], [x1, y1] = ln[Math.min(i + 1, ln.length - 1)], q = x1 === x0 ? 0 : clamp((u - x0) / (x1 - x0), 0, 1); gy[x] = Math.round(M.d * (y0 + (y1 - y0) * q) + M.f); }
+function oRoad() {
+  const T = G.track, cam = G.cam, zk = OW.k * cam.z, g0 = level.ground || ['#5cbf4a', '#3f9a33'], d = level.deco || 'farm', M = oCTM(), key = `soil${g0[0]}|${level.edge}|${d}|${G0id() === 'zb_cookie'}`, W1 = OSOIL.w, art = oKeep(key, () => oSoilArt(d, g0[0], level.edge)), Z = art.height, w = OW.w, h = OW.h, B = 40, NO = 1e6;
+  const L = cam.x - (OW.ox + 80) / zk, R = cam.x + (w - OW.ox + 80) / zk, ex = Math.round(M.e);
+  // the whole ground is copied pixel by pixel into one picture: hills would take hundreds of thin slices, which some browsers draw slowly
+  let S = oRoad.pic; if (!S || S.w !== w || S.h !== h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.exact = true; const i = new ImageData(w, h); S = oRoad.pic = { w, h, c, i, d: new Uint32Array(i.data.buffer), x: c.getContext('2d'), y: new Int32Array(w + B * 2), s: new Int32Array(w) }; }
+  const Y = S.y.fill(NO), D = S.d, A = art.px, K0 = OQ.K[0], deep = A[(Z - 1) * W1 + 3]; // Y: the road's height at every column of the window and a bit beyond
+  for (const ln of T.lines) {
+    const n = ln.length; if (!n || ln[n - 1][0] < L || ln[0][0] > R) continue;
+    const a = Math.max(-B, Math.floor(M.a * ln[0][0] + M.e)), b = Math.min(w + B, Math.ceil(M.a * ln[n - 1][0] + M.e)); let i = 0;
+    for (let x = a; x < b; x++) { const u = (x + .5 - M.e) / M.a; while (i < n - 2 && ln[i + 1][0] < u) i++; const [x0, y0] = ln[i], [x1, y1] = ln[Math.min(i + 1, n - 1)], q = x1 === x0 ? 0 : clamp((u - x0) / (x1 - x0), 0, 1); Y[x + B] = Math.round(M.d * (y0 + (y1 - y0) * q) + M.f); }
   }
-  let hi = OW.h; for (let x = 0; x < OW.w; x++) if (gy[x] < hi) hi = Math.max(0, gy[x] - 6);
-  vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0);
-  const free = oStraight(0, hi, OW.w, OW.h - hi), c = free ? mainCtx : vx, base = OPAL[OBACK[oIdx(art.floor ||= vx && (() => { const q = art.getContext('2d').getImageData(3, Z - 1, 1, 1).data; return (0xff000000 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; })())]]; if (!free) oMark(0, hi, OW.w, OW.h);
-  // columns that share a height are drawn as one block
-  const wx0 = ((-Math.round(M.e)) % W1 + W1) % W1;
-  for (let x = 0; x < OW.w;) {
-    const y = gy[x]; if (y == null || y >= OW.h + 6) { x++; continue; }
-    const s = (x + wx0) % W1; let e = x + 1; while (e < OW.w && gy[e] === y && s + e - x < W1) e++;
-    c.drawImage(art, s, 0, e - x, Z, x, y - 6, e - x, Z); if (y - 6 + Z < OW.h) { c.fillStyle = base; c.fillRect(x, y - 6 + Z, e - x, OW.h - y + 6 - Z); }
-    x = e;
-  }
-  const sd = 21 + (G.mini ? G.mini.rank * 3 : 0), cell = 74, c0 = Math.floor((-M.e - 40) / cell), c1 = Math.ceil((OW.w - M.e + 40) / cell);
+  let hi = h; for (let x = 0; x < w; x++) { S.s[x] = ((x - ex) % W1 + W1) % W1; if (Y[x + B] - 6 < hi) hi = Math.max(0, Y[x + B] - 6); }
+  if (hi >= h) return;
+  const X = S.s; for (let y = hi, o = hi * w; y < h; y++) for (let x = 0; x < w; x++, o++) { const q = y - Y[x + B] + 6; D[o] = q < 0 ? 0 : q < Z ? A[q * W1 + X[x]] : deep; }
+  const sd = 21 + (G.mini ? G.mini.rank * 3 : 0), cell = 74, c0 = Math.floor((-ex - 90) / cell), c1 = Math.ceil((w - ex + 40) / cell);
   for (let i = c0; i <= c1; i++) for (let j = 0; j < 3; j++) {
-    const r = oH(i, j, sd), dy = [30, 78, 132][j] + Math.round(oH(i, j, sd + 1) * 34), x = Math.round(i * cell + oH(i, j, sd + 2) * 50 + Math.round(M.e)); if (r > .6 + j * .12) continue;
-    const u = (x - M.e) / M.a, h0 = at(u); if (h0 == null) continue; const y = Math.round(M.d * h0 + M.f) + dy; if (y > OW.h + 14) continue;
-    const e = 16 / M.a, a = at(u - e), b = at(u + e); if (a == null || b == null || Math.abs(a - h0) * M.d > 16 || Math.abs(b - h0) * M.d > 16) continue;
-    const q = ((i * 7 + j * 5 + sd) % 29 + 29) % 29, im = oBuried(d === 'beach' || d === 'night' ? 'desert' : d, d === 'volcano' || q > 6 ? Math.floor(r * 40) : (q < 2 ? 4000 : d === 'candy' ? q : q < 4 ? 5000 : q < 6 ? 6000 : 7000) + (i & 1)); c.drawImage(im, x - 18, y - 12);
+    const r = oH(i, j, sd), x = Math.round(i * cell + oH(i, j, sd + 2) * 50) + ex; if (r > .6 + j * .12 || x < 16 - B || x > w + B - 17) continue;
+    const g = Y[x + B], y = g + [30, 78, 132][j] + Math.round(oH(i, j, sd + 1) * 34); if (g === NO || y > h + 14 || Math.abs(Y[x + B - 16] - g) > 16 || Math.abs(Y[x + B + 16] - g) > 16) continue;
+    const q = ((i * 7 + j * 5 + sd) % 29 + 29) % 29, im = oBuried(d === 'beach' || d === 'night' ? 'desert' : d, d === 'volcano' || q > 6 ? Math.floor(r * 40) : (q < 2 ? 4000 : d === 'candy' ? q : q < 4 ? 5000 : q < 6 ? 6000 : 7000) + (i & 1)), iw = im.width, ih = im.height, P = im.px;
+    for (let b = Math.max(0, hi - y + 12), b1 = Math.min(ih, h - y + 12); b < b1; b++) for (let a = Math.max(0, 18 - x), a1 = Math.min(iw, w - x + 18); a < a1; a++) { const c = P[b * iw + a]; if (c) D[(y - 12 + b) * w + x - 18 + a] = c; }
   }
-  ctx = c; for (let x = 0; x < OW.w; x++) { const y = gy[x]; if (y != null && y < OW.h && ((gy[x - 1] == null && x > 0) || (gy[x + 1] == null && x < OW.w - 1))) { c.fillStyle = OP.K[0]; c.fillRect(x, y - 1, 1, OW.h - y + 1); } }
-  ctx = vx; vx.restore();
+  // a dark edge where the ground stops
+  for (let x = 0; x < w; x++) { const y = Y[x + B]; if (y < h && ((x > 0 && Y[x + B - 1] === NO) || (x < w - 1 && Y[x + B + 1] === NO))) for (let v = Math.max(hi, y - 1); v < h; v++) D[v * w + x] = K0; }
+  S.x.putImageData(S.i, 0, 0, 0, hi, w, h - hi);
+  vx.save(); vx.setTransform(1, 0, 0, 1, 0, 0);
+  if (oStraight(0, hi, w, h - hi)) mainCtx.drawImage(S.c, 0, hi, w, h - hi, 0, hi, w, h - hi); else vx.drawImage(S.c, 0, hi, w, h - hi, 0, hi, w, h - hi);
+  vx.restore();
 }
 
 // ---- climbs ---- the town sinks away below, clouds drift past, and up high the stars come out
