@@ -81,7 +81,7 @@ async function run(engine, base) {
   const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${engine}-${name}.png`) }); };
   const toast = page => page.evaluate(() => { const t = document.querySelector('#padToast'); return t && !t.hidden ? t.textContent : ''; });
   const focusId = page => page.evaluate(() => { const f = document.querySelector('.gpf'); return f ? (f.id || f.dataset.v || f.textContent.trim()) : ''; });
-  const fighters = page => page.evaluate(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).map(r => ({ team: r.team, pl: r.pl ?? 0, x: r.p.pelvis.x, y: r.p.pelvis.y, punch: r.punchCD, touch: r.touch, move: r.move })));
+  const fighters = page => page.evaluate(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).map(r => ({ team: r.team, pl: r.pl ?? 0, x: r.p.pelvis.x, y: r.p.pelvis.y, punch: r.punchCD, jump: r.jumpCD, touch: r.touch, move: r.move })));
   const startRound = (page, s) => page.evaluate(s => {
     const T = window.__tb; Object.assign(T.settings, s);
     document.querySelector('#menu').hidden = true; T.startGame();
@@ -129,41 +129,46 @@ async function run(engine, base) {
       const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
       await startRound(page, { mini: mi, game: 'party', mode: '2p', more: true });
       await waitPhase(page, 'live');
-      let f0 = await fighters(page);
+      const f0 = await fighters(page);
       // send them away from each other so they don't just push against one another
       const redLeft = f0.find(f => f.team === 0).x < f0.find(f => f.team === 1).x;
+      // the page itself watches every frame how far each one gets, and that is enough: a fixed time could run them over the edge
+      const far = page.evaluate(([x0, dir]) => new Promise(done => {
+        const got = [0, 0], t0 = performance.now(), look = () => {
+          for (const t of [0, 1]) { const r = window.__tb.getRags().find(r => r.team === t && r.active && !r.lost); if (r) got[t] = Math.max(got[t], (r.p.pelvis.x - x0[t]) * dir[t]); }
+          if (got.every(g => g > 32) || performance.now() - t0 > 3000) done(got); else requestAnimationFrame(look);
+        };
+        look();
+      }), [[0, 1].map(t => f0.find(f => f.team === t).x), redLeft ? [-1, 1] : [1, -1]]);
       await axis(page, 0, 0, redLeft ? -1 : 1); await hold(page, 1, redLeft ? RIGHT : LEFT, true);
-      await wait(page, 350);
+      const dx = await far;
       await axis(page, 0, 0, 0); await hold(page, 1, redLeft ? RIGHT : LEFT, false);
-      let f1 = await fighters(page);
-      const dx = t => (f1.find(f => f.team === t).x - f0.find(f => f.team === t).x) * (redLeft === (t === 0) ? -1 : 1);
-      check('2 pads: Red moves with the left stick', dx(0) > 25, dx(0).toFixed(0) + ' px');
-      check('2 pads: Blue moves with the d-pad', dx(1) > 25, dx(1).toFixed(0) + ' px');
+      check('2 pads: Red moves with the left stick', dx[0] > 25, dx[0].toFixed(0) + ' px');
+      check('2 pads: Blue moves with the d-pad', dx[1] > 25, dx[1].toFixed(0) + ' px');
       await wait(page, 500);
-      // wait until both stand still on the trampoline, then jump
-      await page.waitForFunction(() => window.__tb.getRags().filter(r => r.team < 2 && r.active && !r.lost).every(r => r.touch && Math.abs(r.p.pelvis.y - r.p.pelvis.py) < 2), null, { timeout: 4000 }).catch(() => {});
-      f0 = await fighters(page);
-      await hold(page, 0, A, true); await hold(page, 1, A, true);
-      const minY = [1e9, 1e9];
-      for (let k = 0; k < 8; k++) { await wait(page, 50); for (const f of await fighters(page)) minY[f.team] = Math.min(minY[f.team], f.y); }
-      await hold(page, 0, A, false); await hold(page, 1, A, false);
-      // a fighter still bouncing when A went down can't jump: give that one another go once it lands
-      for (let tries = 0; tries < 2; tries++) {
-        const miss = [0, 1].filter(t => { const a = f0.find(f => f.team === t); return a && minY[t] - a.y >= -30; });
-        if (!miss.length) break;
-        await page.waitForFunction(ts => window.__tb.getRags().filter(r => ts.includes(r.team) && r.active && !r.lost).every(r => r.touch), miss, { timeout: 3000 }).catch(() => {});
-        f0 = (await fighters(page)).map(f => miss.includes(f.team) ? f : f0.find(g => g.team === f.team) || f);
-        for (const t of miss) minY[t] = 1e9;
-        for (const t of miss) await hold(page, t, A, true);
-        for (let k = 0; k < 8; k++) { await wait(page, 50); for (const f of await fighters(page)) if (miss.includes(f.team)) minY[f.team] = Math.min(minY[f.team], f.y); }
-        for (const t of miss) await hold(page, t, A, false);
+      // wait until they stand still on the trampoline, then jump. One still bouncing when A went down can't jump, so there are three goes.
+      // One who fell off is not in play until he is dropped back in: that go does not count. The trampoline alone can throw a fighter
+      // up too, so it only counts when he really jumped
+      const up = [0, 0], goes = [0, 0];
+      for (let k = 0; k < 8; k++) {
+        const todo = [0, 1].filter(t => up[t] >= -30 && goes[t] < 3);
+        if (!todo.length) break;
+        await page.waitForFunction(ts => ts.every(t => window.__tb.getRags().some(r => r.team === t && r.active && !r.lost && r.touch && Math.abs(r.p.pelvis.y - r.p.pelvis.py) < 2)), todo, { timeout: 4000 }).catch(() => {});
+        const from = await fighters(page), top = [1e9, 1e9], here = new Set(todo), did = new Set();
+        for (const t of todo) await hold(page, t, A, true);
+        for (let j = 0; j < 8; j++) {
+          await wait(page, 50);
+          const now = await fighters(page);
+          for (const t of todo) { const f = now.find(f => f.team === t); if (!f) here.delete(t); else { top[t] = Math.min(top[t], f.y); if (f.jump > 0) did.add(t); } }
+        }
+        for (const t of todo) await hold(page, t, A, false);
+        for (const t of todo) { const f = from.find(f => f.team === t); if (f && here.has(t)) { up[t] = did.has(t) ? top[t] - f.y : 0; goes[t]++; } }
       }
-      const dy = t => { const a = f0.find(f => f.team === t); return a ? minY[t] - a.y : 0; };
-      check('2 pads: A makes both fighters jump', dy(0) < -30 && dy(1) < -30, `${dy(0).toFixed(0)}, ${dy(1).toFixed(0)} px`);
+      check('2 pads: A makes both fighters jump', up[0] < -30 && up[1] < -30, `${up[0].toFixed(0)}, ${up[1].toFixed(0)} px`);
       await wait(page, 600);
       await hold(page, 0, X, true); await hold(page, 1, X, true);
       await wait(page, 50);
-      f1 = await fighters(page);
+      const f1 = await fighters(page);
       await hold(page, 0, X, false); await hold(page, 1, X, false);
       check('2 pads: X punches for both', f1.every(f => f.punch > 0), f1.map(f => f.punch.toFixed(2)).join(', '));
       await shot(page, 'two-pad-round');
@@ -242,18 +247,21 @@ async function run(engine, base) {
       await tap(page, 2, X, 40);
       const fp = await fighters(page);
       const r1 = fp.find(f => f.team === 0 && f.pl === 0), r2 = fp.find(f => f.team === 0 && f.pl === 1);
-      check('4P Battle: X on pad 3 punches with Red 2 only', r2 && r2.punch > 0 && (!r1 || r1.punch <= 0), `${r1 ? r1.punch.toFixed(2) : 'Red 1 knocked out, not checked'} / ${r2 && r2.punch.toFixed(2)}`);
+      check('4P Battle: X on pad 3 punches with Red 2 only', (!r2 || r2.punch > 0) && (!r1 || r1.punch <= 0), `${r1 ? r1.punch.toFixed(2) : 'Red 1 knocked out, not checked'} / ${r2 ? r2.punch.toFixed(2) : 'Red 2 knocked out, not checked'}`);
       // a 4-player party level
       const mi = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.id === 'coins'));
       await startRound(page, { mini: mi, game: 'party', more: true });
       await waitPhase(page, 'live');
-      const fq = await fighters(page);
-      check('4P party level: four fighters, two a side', fq.length === 4 && [0, 1].every(t => fq.filter(f => f.team === t).length === 2), fq.map(f => f.team + ':' + f.pl).join(' '));
+      // one who has already fallen off still counts
+      const four = await page.evaluate(() => [...new Set(window.__tb.getRags().filter(r => r.team < 2 && r.active).map(r => r.team + ':' + (r.pl ?? 0)))].sort().join(' '));
+      check('4P party level: four fighters, two a side', four === '0:0 0:1 1:0 1:1', four);
       for (let i = 0; i < 4; i++) await axis(page, i, 0, want[i][2]);
       await wait(page, 120);
       const fr = await fighters(page);
       for (let i = 0; i < 4; i++) await axis(page, i, 0, 0);
-      check('4P party level: four pads steer four fighters', want.every(([t, pl, d]) => (fr.find(f => f.team === t && f.pl === pl) || {}).move === d));
+      // as in Battle, a fighter knocked out before the check is not checked
+      const at = i => fr.find(f => f.team === want[i][0] && f.pl === want[i][1]), out = names.filter((_, i) => !at(i));
+      check('4P party level: four pads steer four fighters', out.length < 4 && want.every(([, , d], i) => !at(i) || at(i).move === d), out.length ? out.join(', ') + ' knocked out, not checked' : '');
       await shot(page, 'four-party');
       // a car level falls back to one a side
       const ri = await page.evaluate(() => window.__tb.MINIS.findIndex(m => m.engine === 'race'));
