@@ -32,13 +32,13 @@ async function sweep(engine, base) {
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto(base + '/index.html');
   await page.waitForFunction(() => window.__tb && window.__tb.G);
-  const out = await page.evaluate(only => {
+  const out = await page.evaluate(async only => {
     const T = window.__tb, res = [], SK = ['orange', 'comics', 'arcade', 'crayon'];
     document.querySelector('#menu').hidden = true;
     const real = console.error; let last = null;
     console.error = (...a) => { last = String(a[0] && a[0].stack || a[0]); real(...a); };
     let n = 0;
-    const run = (label, setup) => {
+    const run = async (label, setup) => {
       last = null; let err = null;
       T.settings.skin = only || SK[n++ % SK.length];
       try {
@@ -51,12 +51,13 @@ async function sweep(engine, base) {
       const rs = T.getRags().filter(r => r.team < 2);
       const nan = rs.some(r => r.list.some(q => !isFinite(q.x) || !isFinite(q.y)));
       res.push({ label, err: err || last || '', nan, four: !!T.G.four, phase: T.G.phase });
+      await new Promise(r => setTimeout(r)); // a breath between levels, so the browser can give memory back
     };
     for (const four of [false, true]) {
       Object.assign(T.settings, { mode: '2p', four, more: true, rounds: 0, pileRounds: 0, target: 0 });
       const tag = four ? '4P' : '2P';
-      T.MINIS.forEach((m, i) => run(`${tag} party ${i + 1} ${m.id}`, () => { T.settings.engine = m.engine || 'bounce'; T.settings.game = 'party'; T.settings.mini = i; T.startGame(); }));
-      for (const g of ['battle', 'survival', 'pileup', 'endless', 'chaos']) run(`${tag} ${g}`, () => { T.settings.engine = 'bounce'; T.settings.game = g; T.startGame(); });
+      for (const [i, m] of T.MINIS.entries()) await run(`${tag} party ${i + 1} ${m.id}`, () => { T.settings.engine = m.engine || 'bounce'; T.settings.game = 'party'; T.settings.mini = i; T.startGame(); });
+      for (const g of ['battle', 'survival', 'pileup', 'endless', 'chaos']) await run(`${tag} ${g}`, () => { T.settings.engine = 'bounce'; T.settings.game = g; T.startGame(); });
     }
     console.error = real;
     return res;

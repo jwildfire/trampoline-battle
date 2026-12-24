@@ -6225,12 +6225,13 @@ MINIS.push({
     } else if (layer === 'front') {
       if (S.saved) { ctx.restore(); S.saved = false; }
       // waves in front of the hull
-      ctx.fillStyle = '#2a8fd6'; ctx.beginPath(); ctx.moveTo(-20, H);
+      if (ctx === vx) oRise(GROUND - 6, true);
+      else { ctx.fillStyle = '#2a8fd6'; ctx.beginPath(); ctx.moveTo(-20, H);
       for (let x = -20; x <= W + 20; x += 20) ctx.lineTo(x, GROUND - 6 + Math.sin(x / 45 + G.t * 2.5) * 7);
       ctx.lineTo(W + 20, H); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath();
       for (let x = -20; x <= W + 20; x += 20) ctx.lineTo(x, GROUND - 6 + Math.sin(x / 45 + G.t * 2.5) * 7);
-      ctx.stroke();
+      ctx.stroke(); }
       if (Math.abs(G.windX) > 200) xa_text(G.windX > 0 ? 'SLIDE →' : '← SLIDE', W / 2 + Math.sign(G.windX) * 300, 150, 22, '#ffffff');
     }
   },
@@ -7317,6 +7318,7 @@ const xb_jumped = r => r.jumpCD > (r.xb_jcd ?? -1) + .05;
 // a computer player standing still won't start bouncing by itself; this gets it going
 const xb_hop = r => { if (r.touch && r.jumpCD <= 0 && Math.abs(vel(r.p.pelvis).y) < 80) jump(r); };
 function xb_water(y, top, deep, ph = 0) {
+  if (ctx === vx) { oRise(y, true); return; }
   const wave = x => y + Math.sin(x / 45 + G.t * 2.4 + ph) * 4;
   const g = ctx.createLinearGradient(0, y, 0, H);
   g.addColorStop(0, top); g.addColorStop(1, deep);
@@ -7649,7 +7651,7 @@ MINIS.push({
     const V = G.xb_vn; if (!V) return;
     if (layer === 'back') {
       // leafy branches along the top, vines hanging from them
-      for (let x = -20; x < W + 40; x += 70) xb_blob([[x, -6, 40], [x + 35, 10, 30]], '#2f9a4a');
+      for (let x = ctx === vx ? -440 : -20, e = W + (ctx === vx ? 440 : 40); x < e; x += 70) xb_blob([[x, -6, 40], [x + 35, 10, 30]], '#2f9a4a');
       for (const v of V.vines) {
         const end = v.r ? { x: v.r.p.head.x, y: v.r.p.head.y } : xb_vineTip(v);
         const mx = (v.px + end.x) / 2 + Math.sin(G.t * 2 + v.px) * 8, my = (v.py + end.y) / 2;
@@ -8057,6 +8059,7 @@ MINIS.push({
     }
     m.globalCompositeOperation = 'source-over';
     ctx.drawImage(xb_dark, 0, 0, W, H);
+    if (ctx === vx) { ctx.fillStyle = `rgba(5,5,20,${L.flash > 0 ? .12 : .93})`; for (const q of [[-3000, -900, 3000, 3000], [W, -900, 3000, 3000], [0, -900, W, 900], [0, H, W, 900]]) ctx.fillRect(...q); }
     // a warm tint in each beam, a little flashlight in each hand
     ctx.globalAlpha = .1; ctx.fillStyle = '#fff3a6';
     for (const [x, y, a] of beams) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 330, a - .45, a + .45); ctx.closePath(); ctx.fill(); }
@@ -8839,7 +8842,7 @@ MINIS.push({
       ctx.globalAlpha = 1;
       if (C.foam < GROUND - 2) {
         const pts = [];
-        for (let x = -20; x <= W + 20; x += 34) pts.push([x, C.foam + Math.sin(x * .07 + G.t * 2) * 6, 22 + Math.sin(x * 1.3) * 6]);
+        for (let x = ctx === vx ? -326 : -20, e = W - x; x <= e; x += 34) pts.push([x, C.foam + Math.sin(x * .07 + G.t * 2) * 6, 22 + Math.sin(x * 1.3) * 6]);
         xb_blob(pts, '#ffffff');
         ctx.fillStyle = '#ffffff'; ctx.fillRect(-20, C.foam + 6, W + 40, H);
         for (const [x, y, r] of pts) circle(x - r * .3, y - r * .3, r * .25, '#e6f4ff');
@@ -8901,7 +8904,7 @@ MINIS.push({
         circle(x, GROUND - h, 34, INK); circle(x, GROUND - h, 31, c);
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); for (let a = 0; a < 12; a += .3) ctx.lineTo(x + Math.cos(a) * a * 2.4, GROUND - h + Math.sin(a) * a * 2.4); ctx.stroke();
       }
-      for (const [x, y] of [[180, 90], [520, 70], [800, 120]]) xb_blob([[x, y, 22], [x + 26, y - 10, 24], [x + 52, y, 20]], '#ffffff');
+      if (ctx !== vx) for (const [x, y] of [[180, 90], [520, 70], [800, 120]]) xb_blob([[x, y, 22], [x + 26, y - 10, 24], [x + 52, y, 20]], '#ffffff');
       // the jelly under the bed
       const b = bed, nodes = b.disp;
       ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(b.x1 - 6, b.y); nodes.forEach(d => ctx.lineTo(d.x, d.y - 3)); ctx.lineTo(b.x2 + 6, b.y);
@@ -8976,7 +8979,7 @@ MINIS.push({
   draw(layer) {
     const S = G.xb_gh; if (!S) return;
     if (layer === 'back') {
-      circle(800, 100, 50, INK); circle(800, 100, 46, '#fff3a6'); circle(785, 90, 9, '#f0e08a');
+      if (ctx !== vx) { circle(800, 100, 50, INK); circle(800, 100, 46, '#fff3a6'); circle(785, 90, 9, '#f0e08a'); }
       ctx.fillStyle = '#1a1433'; ctx.fillRect(40, 300, 170, 260); tri(30, 304, 125, 220, 220, 304); ctx.fillRect(150, 240, 26, 50);
       ctx.fillStyle = '#ffd23f'; for (const [x, y] of [[70, 330], [150, 330], [70, 400], [150, 400]]) ctx.fillRect(x, y, 22, 26);
       for (const [x, y] of [[320, 60], [610, 140], [130, 160], [900, 230]]) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x - 5, y - 6, x, y); ctx.quadraticCurveTo(x + 5, y - 6, x + 10, y); ctx.stroke(); }
@@ -11651,7 +11654,7 @@ MINIS.push({
   draw(layer) {
     const Q = G.xd_qd; if (!Q) return;
     if (layer === 'back') {
-      circle(480, 250, 90, 'rgba(255,240,180,.5)'); circle(480, 250, 66, '#fff1a8');
+      if (ctx !== vx) { circle(480, 250, 90, 'rgba(255,240,180,.5)'); circle(480, 250, 66, '#fff1a8'); }
       ctx.fillStyle = '#d27a42';
       for (const [x, w, h] of [[60, 200, 150], [800, 260, 190], [330, 150, 90]]) { ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - 3, GROUND - h - 3, w + 6, h + 3); ctx.fillStyle = '#d27a42'; ctx.fillRect(x - w / 2, GROUND - h, w, h); ctx.fillStyle = '#b05f30'; ctx.fillRect(x - w / 2, GROUND - h, w, 12); }
       for (const [x, s] of [[40, 64], [930, 74], [470, 46]]) xd_spr('xd_cactus', x, GROUND - s / 2, s);
@@ -11980,7 +11983,7 @@ MINIS.push({
   draw(layer) {
     const S = G.xd_wb; if (!S) return;
     if (layer === 'back') {
-      circle(800, 110, 46, '#fff6c8'); circle(818, 98, 40, '#2c2c5e');
+      if (ctx !== vx) { circle(800, 110, 46, '#fff6c8'); circle(818, 98, 40, '#2c2c5e'); }
       for (let i = 0; i < 40; i++) { const x = (i * 211) % W, y = (i * 97) % 420; ctx.globalAlpha = .4 + .6 * Math.abs(Math.sin(G.t + i)); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 2, 2); }
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#141230';
@@ -12323,7 +12326,7 @@ MINIS.push({
   draw(layer) {
     const S = G.xd_gr; if (!S) return;
     if (layer === 'back') {
-      circle(130, 110, 50, '#fff6c8'); circle(112, 98, 12, '#ece1b0'); circle(146, 128, 8, '#ece1b0');
+      if (ctx !== vx) { circle(130, 110, 50, '#fff6c8'); circle(112, 98, 12, '#ece1b0'); circle(146, 128, 8, '#ece1b0'); }
       ctx.fillStyle = '#1b1838';
       ctx.fillRect(40, 460, 30, 100); ctx.fillRect(120, 470, 22, 90); tri(30, 462, 55, 420, 80, 462);
       for (const [x, h] of [[260, 50], [330, 64], [400, 44]]) { ctx.fillStyle = '#2a2650'; roundRect(x - 16, GROUND - h, 32, h + 4, 14); ctx.fill(); }
@@ -16325,7 +16328,8 @@ MINIS.push({
       // the lava
       const y = S.lava;
       if (y > bot) return;
-      const g = ctx.createLinearGradient(0, y, 0, y + 260); g.addColorStop(0, '#ffb02e'); g.addColorStop(.3, '#ff5a1f'); g.addColorStop(1, '#a8160a');
+      if (ctx === vx) oRise(y);
+      else { const g = ctx.createLinearGradient(0, y, 0, y + 260); g.addColorStop(0, '#ffb02e'); g.addColorStop(.3, '#ff5a1f'); g.addColorStop(1, '#a8160a');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(L.x0 - 1400, bot + 400);
       for (let x = L.x0 - 1400; x <= L.x1 + 1400; x += 40) ctx.lineTo(x, y + Math.sin(x / 70 + G.t * 3) * 7 + Math.sin(x / 31 - G.t * 5) * 3);
       ctx.lineTo(L.x1 + 1400, bot + 400); ctx.closePath(); ctx.fill();
@@ -16333,7 +16337,7 @@ MINIS.push({
       ctx.fillStyle = 'rgba(255,240,150,.8)';
       for (const b of S.bub) { ctx.globalAlpha = 1 - b.t / .8; ctx.beginPath(); ctx.arc(b.x, y - b.t * 20, b.r * (1 + b.t), 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(255,120,30,.15)'; ctx.fillRect(L.x0 - 1400, y - 120, L.x1 - L.x0 + 2800, 120);
+      ctx.fillStyle = 'rgba(255,120,30,.15)'; ctx.fillRect(L.x0 - 1400, y - 120, L.x1 - L.x0 + 2800, 120); }
       zb_screen(() => zb_text(`LAVA ${Math.max(0, Math.round((zb_LV.y0 - S.lava) / 10 + 13))} m`, 24, H - 26, 18, '#ffb02e', 'left'));
     }
   },
@@ -17802,6 +17806,7 @@ function bleed() {
 }
 
 function drawCloud(x, y, s) {
+  if (ctx === vx) { oCloud(x, y, s); return; }
   const blobs = [[0, 0, 24], [26, -14, 24], [54, -6, 26], [30, 8, 22], [-20, 8, 17], [76, 8, 17]];
   ctx.fillStyle = INK;
   for (const [dx, dy, r] of blobs) { ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s + 3, 0, Math.PI * 2); ctx.fill(); }
@@ -17811,6 +17816,7 @@ function drawCloud(x, y, s) {
   ctx.beginPath(); ctx.ellipse(x + 28 * s, y + 18 * s, 50 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
 }
 function drawClouds(n = 5) {
+  if (ctx === vx) return; // the Orange scenes have their own
   for (const c of clouds.slice(0, n)) drawCloud(((c[0] + G.t * 8 * c[2]) % (W + 260)) - 130, c[1], c[2] * .8);
 }
 function drawSun(x, y, r) {
@@ -17885,7 +17891,7 @@ function oResize(vw, vh) {
   cv.style.width = OW.w / pr + 'px'; cv.style.height = OW.h / pr + 'px';
   if (cv.width !== OW.w || cv.height !== OW.h) { cv.width = OW.w; cv.height = OW.h; }
   if (oV.width !== OW.w || oV.height !== OW.h) { oV.width = OW.w; oV.height = OW.h; OW.ix = new Uint8Array(OW.w * OW.h); OW.al = new Uint8Array(OW.w * OW.h + 3 & ~3); OW.al4 = new Uint32Array(OW.al.buffer); }
-  OW.seq++; oScene = null; oSpr.clear(); oTxt.clear();
+  OW.seq++; oDropScene(); oFree(oSpr); oFree(oTxt);
 }
 
 // Snap what has been drawn on vx since the last flush, and put it on the screen. shade: give flat shapes a lit and a dark edge.
@@ -17999,7 +18005,7 @@ function oWord(s, lv, col, r) {
     // round the outline's outer corners a little
     x.globalCompositeOperation = 'source-in'; x.fillStyle = main; x.fillRect(0, 0, w, h);
   }
-  e = { c, w, h, r, cap }; if (oTxt.size > 500) oTxt.clear(); oTxt.set(key, e); return e;
+  e = { c, w, h, r, cap }; if (oTxt.size > 500) oFree(oTxt); oTxt.set(key, e); return e;
 }
 function oPut(c, t, x, y, stroke) {
   const M = c.getTransform(), k = Math.hypot(M.a, M.b) || 1, s = oNorm(t), lv = oLevel(c, k), w = oWidth(c, s, lv), cap = lv < 2 ? 7 : 7 * lv + lv - 1 - (lv > 3);
@@ -18084,7 +18090,7 @@ function oSprite(name, frame, size) {
   const turn = (Math.round(Math.atan2(M.b * flip, M.a * flip) / Math.PI * 16) + 32) % 32, edge = itemStyle() === 'sticker';
   const key = `${name}|${frame % g.length}|${px}|${py}|${flip}|${turn}|${edge}`;
   let c = oSpr.get(key);
-  if (!c) { c = oBake(name, frame, px / side * flip, py / side, turn, edge); if (oSpr.size > 900) oSpr.clear(); oSpr.set(key, c); }
+  if (!c) { c = oBake(name, frame, px / side * flip, py / side, turn, edge); if (oSpr.size > 900) oFree(oSpr); oSpr.set(key, c); }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, Math.round(M.e - c.width / 2), Math.round(M.f - c.height / 2)); ctx.restore();
 }
 // ---- painting ----
@@ -18097,6 +18103,9 @@ const OB4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v +
 const oH = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // smooth noise, 0 to 1
 function oN(x, y, s = 0) { const X = Math.floor(x), Y = Math.floor(y), f = x - X, g = y - Y, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (oH(X, Y, s) * (1 - u) + oH(X + 1, Y, s) * u) * (1 - v) + (oH(X, Y + 1, s) * (1 - u) + oH(X + 1, Y + 1, s) * u) * v; }
+// pictures give their memory back as soon as they are dropped: phones and tablets only have so much for canvases
+let oMade = null; // what the scene being built has made
+const oFree = m => { for (const e of m.values()) (e.c || e).width = 0; m.clear(); };
 class OPaint {
   constructor(w, h, clip) { this.w = w; this.h = h; this.clip = clip; this.d = new Uint32Array(w * h); } // clip: what runs off one side does not come back on the other
   s(x, y, c) { if (y < 0 || y >= this.h) return; if (x < 0 || x >= this.w) { if (this.clip) return; x = ((x % this.w) + this.w) % this.w; } this.d[y * this.w + x] = c; }
@@ -18143,7 +18152,7 @@ class OPaint {
   map(f) { const m = new Map(); for (let i = 0; i < this.d.length; i++) { const c = this.d[i]; if (!c) continue; let q = m.get(c); if (q === undefined) m.set(c, q = f(c)); this.d[i] = q; } return this; }
   // a thin dark edge around everything already painted
   rim(c) { const s = this.d.slice(), w = this.w; for (let y = 0; y < this.h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!s[i] && ((x && s[i - 1]) || (x < w - 1 && s[i + 1]) || (y && s[i - w]) || (y < this.h - 1 && s[i + w]))) this.d[i] = c; } return this; }
-  out() { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.d.buffer), this.w, this.h), 0, 0); return c; }
+  out() { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.d.buffer), this.w, this.h), 0, 0); if (oMade) oMade.push(c); return c; }
 }
 // a wavy line that meets itself at the layer's edges: rough wavelength in pixels, height, phase
 const oWave = (w, parts) => { const p = parts.map(([l, a, f]) => [Math.max(1, Math.round(w / l)) * Math.PI * 2 / w, a, f]); return x => p.reduce((s, [m, a, f]) => s + Math.sin(x * m + f) * a, 0); };
@@ -18168,7 +18177,7 @@ function oCat(name, coat, tall, flip) {
     if (n[0] * 2 > all || !all) continue; n[0] = 0; n[1] *= 1.6;
     P.d[y * w + (flip ? w - 1 - x : x)] = pal[n.indexOf(Math.max(...n)) - 1];
   }
-  c = P.out(); if (oCatC.size > 200) oCatC.clear(); oCatC.set(key, c); return c;
+  const made = oMade; oMade = null; c = P.out(); oMade = made; if (oCatC.size > 200) oFree(oCatC); oCatC.set(key, c); return c;
 }
 
 // ---- things that stand in a scene ---- (x and base in pixels, sizes in game units)
@@ -18347,7 +18356,8 @@ function oGrass(S) {
   S.add(P);
 }
 
-function oBuildScene() { const S = oKit(); OSCENE[oSceneName()](S); return S; }
+function oBuildScene() { oDropScene(); const S = oKit(); S.made = oMade = []; try { OSCENE[oSceneName()](S); } finally { oMade = null; } return S; }
+function oDropScene() { if (oScene) for (const c of oScene.made) c.width = 0; oScene = null; }
 function oBackdrop(sx, sy) {
   oPaintScene(sx, sy);
   // a shake moves the whole picture: fill the strip it uncovers
@@ -18769,9 +18779,16 @@ const OALIAS = { xa_train: 'hills', xa_gym: 'gym', xd_gym: 'gym', xa_kitchen: 'k
 const oNone = { xc_haunt: 'room', xc_giant: 'cave', xc_well: 'cave', xc_pancake: 'kitchen' };
 // full-height walls and wallpaper stripes a level paints for itself: skip them where the scene already has a room
 const OWALL = /^(gym|kitchen|room|dojo|space|cave)$/;
-function oWalls(on) {
-  if (!on || !OWALL.test(oSceneName())) { delete vx.fillRect; return; }
-  const f = CanvasRenderingContext2D.prototype.fillRect; vx.fillRect = function (x, y, w, h) { if ((w >= 640 && h >= 80 && y > -30) || (w >= 960 && h <= 8) || (h >= 330 && w <= 60) || (w === 40 && h === 40 && y < 330)) return; f.call(this, x, y, w, h); };
+// and water, floors and washes drawn from one side of the play area to the other go on to the edges of the window
+function oWalls(on, back) {
+  if (!on) { delete vx.fillRect; delete vx.moveTo; delete vx.lineTo; return; }
+  const C = CanvasRenderingContext2D.prototype, M = vx.getTransform(), skip = back && OWALL.test(oSceneName()), home = () => { const m = vx.getTransform(); return m.e === M.e && m.a === M.a && m.b === 0; };
+  vx.fillRect = function (x, y, w, h) {
+    if (skip && ((w >= 640 && h >= 80 && y > -30) || (w >= 960 && h <= 8) || (h >= 330 && w <= 60) || (w === 40 && h === 40 && y < 330))) return;
+    if (x <= 0 && x + w >= W && home()) { x = -3000; w = W + 6000; if (y + h >= H && y > 0) h += 2000; }
+    C.fillRect.call(this, x, y, w, h);
+  };
+  for (const k of ['moveTo', 'lineTo']) vx[k] = function (x, y) { if ((x === -20 || x === W + 20 || x === -50 || x === W + 50) && home()) { x += x < 0 ? -3000 : 3000; if (y === H + 20) y += 2000; } C[k].call(this, x, y); };
 }
 const oSceneName = () => { const d = level.deco; return G.eng === ENG.race ? 'race' : G.eng === ENG.climb || (G.eng && G.eng.backdrop === climbBackdrop) ? 'climb' : d === 'none' ? oNone[G.mini && G.mini.id] || 'cave' : OALIAS[d] || (OSCENE[d] ? d : 'hills'); };
 // ---- races ---- the same painters, as strips that roll past
@@ -18986,7 +19003,7 @@ function oFloor(S, want) { const kind = want || oGround((level.ground || ['#5cbf
 // ---- trampoline, crane and other props ----
 // Drawn on vx in exact pixels with palette colors, so oFlush() leaves them alone. Pictures that don't change are kept.
 const oArt = new Map();
-function oKeep(key, make) { let c = oArt.get(key); if (!c) { if (oArt.size > 400) oArt.clear(); c = make(); oArt.set(key, c); } return c; }
+function oKeep(key, make) { let c = oArt.get(key); if (!c) { if (oArt.size > 400) oFree(oArt); const made = oMade; oMade = null; c = make(); oMade = made; oArt.set(key, c); } return c; }
 // work in whole pixels: f gets the pixel for a game position and the size of a game unit
 function oPx(f) { const M = ctx.getTransform(), a = ctx.globalAlpha; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); f(x => Math.round(M.a * x + M.e), y => Math.round(M.d * y + M.f), v => Math.max(1, Math.round(v * M.a)), M.a, a); ctx.restore(); }
 const oF = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
@@ -19177,6 +19194,11 @@ function oTwister(cx, y0, y1, w0, w1, sway) {
 function oStorm() {
   oPx(() => { for (const [c, dy, sp, o] of [[OP.S[1], 10, 9, 0], [OP.S[0], 0, 15, 50]]) for (let i = -2; i < OW.w / 22 + 3; i++) { const s = Math.round(G.t * sp) + o, x = i * 22 + s % 22, q = i - Math.floor(s / 22), r = 17 + Math.round(oH(q, 4) * 13); for (let j = -dy; j <= r; j++) { const e = Math.round(Math.sqrt(r * r - j * j)); if (e) oF(c, x - e, dy + j, e * 2, 1); } } });
 }
+// a cloud a level puts in the way: the scene's own cloud closest in size
+function oCloud(x, y, s) {
+  const L = (oScene && oScene.clouds) || []; if (!L.length) return;
+  oPx((X, Y, z) => { const w = z(160 * s); let b = L[0].c; for (const q of L) if (Math.abs(q.c.width - w) < Math.abs(b.width - w)) b = q.c; ctx.globalAlpha = 1; ctx.drawImage(b, X(x + 28 * s) - (b.width >> 1), Y(y) - (b.height >> 1)); });
+}
 // ---- score strip, banners and the pause screen ----
 const OHEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
 function oBox(x, y, w, h, fill, lo) { oF(OP.K[0], x + 2, y, w - 4, h); oF(OP.K[0], x, y + 2, w, h - 4); oF(OP.K[0], x + 1, y + 1, w - 2, h - 2); oF(fill, x + 2, y + 1, w - 4, h - 3); oF(fill, x + 1, y + 2, w - 2, h - 5); if (lo) oF(lo, x + 2, y + h - 4, w - 4, 2); }
@@ -19331,9 +19353,9 @@ function drawOrange() {
   drawShadows();
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('back');
   drawStatics();
-  oWalls(true); drawHazards('back'); oWalls(false);
+  oWalls(true, true); drawHazards('back'); oWalls(false);
   drawTrampoline();
-  drawHazards('bed');
+  oWalls(true); drawHazards('bed'); oWalls(false);
   oFlush(true, false, true);
   if (G.eng && G.eng.drawWorld) { G.eng.drawWorld('mid'); oFlush(true); }
   for (const r of rags) if (r.lost) oFighter(r);
@@ -19341,7 +19363,7 @@ function drawOrange() {
   for (const r of rags) if (!r.lost && !r.active && !r.kin) oFighter(r);
   for (const r of rags) if (!r.lost && r.active) oFighter(r);
   oFlush(false);
-  drawHazards('front');
+  oWalls(true); drawHazards('front'); oWalls(false);
   if (G.eng && G.eng.drawWorld) G.eng.drawWorld('front');
   if (G.game === 'battle') drawRail();
   oFlush(true);
@@ -21082,7 +21104,7 @@ function start(data) {
   buildIcons();
   applySkin();
   renderLooks();
-  new ResizeObserver(resize).observe($('#stage'));
+  new ResizeObserver(() => { resize(); if (isO() && OW.w) draw(); }).observe($('#stage')); // no empty frame when the stage changes size
   bindMenu();
   openMenu();
   requestAnimationFrame(t => { last = t; loop(t); });
