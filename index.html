@@ -18610,11 +18610,12 @@ function of_ring(p, wd) {
   for (let y = e; y < h - e; y++) for (let x = e; x < w - e; x++) { const i = y * w + x; if (M[i] === 1 && (M[i - 1] > 1 || M[i + 1] > 1 || M[i - w] > 1 || M[i + w] > 1)) for (const d of near) if (M[i + d] === 2) { M[i + d] = 3; const q = i + d; o.push(q % w - e, (q / w | 0) - e); } }
   return p[key] = Int16Array.from(o);
 }
-// a canvas for a single picture on its own, with an outline or without
+// a canvas for a single picture on its own, with an outline or without. Kept in main memory like the cats: the orange look
+// reads its layer back every frame, and one picture on the graphics card made that ten times slower
 function of_fill(p, col, arcade, ring, wd = 0) {
   const key = col + (arcade ? 8 : '') + (ring || '') + wd; let c = p.cv[key]; if (c) return c;
   c = document.createElement('canvas'); c.width = p.w + wd * 2; c.height = p.h + wd * 2; c.ox = p.ox + wd; c.oy = p.oy + wd;
-  const im = new ImageData(c.width, c.height); of_lay(new Uint32Array(im.data.buffer), c.width, p, wd, wd, of_paint(col, arcade), ring && of_c32(ring), wd); c.getContext('2d').putImageData(im, 0, 0);
+  const im = new ImageData(c.width, c.height); of_lay(new Uint32Array(im.data.buffer), c.width, p, wd, wd, of_paint(col, arcade), ring && of_c32(ring), wd); c.getContext('2d', { willReadFrequently: true }).putImageData(im, 0, 0);
   return p.cv[key] = c;
 }
 // put one picture (or, with no colors, just its outline) into raw pixels
