@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-dive 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 1.png",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 2.png",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 3.png",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 4.png",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 5.png",
+   "frame": {
+    "x": 920,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 6.png",
+   "frame": {
+    "x": 1104,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-dive 7.png",
+   "frame": {
+    "x": 1288,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 174
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 174
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-dive.png",
+  "size": {
+   "w": 1472,
+   "h": 174
+  },
+  "frameTags": [
+   {
+    "name": "orange-dive",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 97,
+       "y": 167,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

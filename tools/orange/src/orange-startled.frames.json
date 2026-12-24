@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-startled 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 1.png",
+   "frame": {
+    "x": 190,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 2.png",
+   "frame": {
+    "x": 380,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 3.png",
+   "frame": {
+    "x": 570,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 4.png",
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 5.png",
+   "frame": {
+    "x": 950,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 6.png",
+   "frame": {
+    "x": 1140,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-startled 7.png",
+   "frame": {
+    "x": 1330,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 190,
+    "h": 125
+   },
+   "sourceSize": {
+    "w": 190,
+    "h": 125
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-startled.png",
+  "size": {
+   "w": 1520,
+   "h": 125
+  },
+  "frameTags": [
+   {
+    "name": "orange-startled",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 96,
+       "y": 123,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-swipe 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 1.png",
+   "frame": {
+    "x": 166,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 2.png",
+   "frame": {
+    "x": 332,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 3.png",
+   "frame": {
+    "x": 498,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 4.png",
+   "frame": {
+    "x": 664,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 5.png",
+   "frame": {
+    "x": 830,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 6.png",
+   "frame": {
+    "x": 996,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-swipe 7.png",
+   "frame": {
+    "x": 1162,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 134
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 134
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-swipe.png",
+  "size": {
+   "w": 1328,
+   "h": 134
+  },
+  "frameTags": [
+   {
+    "name": "orange-swipe",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 64,
+       "y": 133,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

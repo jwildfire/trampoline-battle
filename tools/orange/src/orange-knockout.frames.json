@@ -1,0 +1,211 @@
+{
+ "frames": [
+  {
+   "filename": "orange-knockout 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 1.png",
+   "frame": {
+    "x": 186,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 2.png",
+   "frame": {
+    "x": 372,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 3.png",
+   "frame": {
+    "x": 558,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 4.png",
+   "frame": {
+    "x": 744,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 5.png",
+   "frame": {
+    "x": 930,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 6.png",
+   "frame": {
+    "x": 1116,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-knockout 7.png",
+   "frame": {
+    "x": 1302,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 186,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 186,
+    "h": 130
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-knockout.png",
+  "size": {
+   "w": 1488,
+   "h": 130
+  },
+  "frameTags": [
+   {
+    "name": "orange-knockout",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 83,
+       "y": 116,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

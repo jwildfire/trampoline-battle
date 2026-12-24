@@ -1,0 +1,145 @@
+{
+ "frames": [
+  {
+   "filename": "orange-recoil 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 137
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-recoil 1.png",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 137
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-recoil 2.png",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 137
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-recoil 3.png",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 137
+   },
+   "duration": 125
+  },
+  {
+   "filename": "orange-recoil 4.png",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 184,
+    "h": 137
+   },
+   "sourceSize": {
+    "w": 184,
+    "h": 137
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "orange-recoil.png",
+  "size": {
+   "w": 920,
+   "h": 137
+  },
+  "frameTags": [
+   {
+    "name": "orange-recoil",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "feet",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 93,
+       "y": 136,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
