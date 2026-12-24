@@ -1300,6 +1300,7 @@ function punch(r, strength, extra = 0, words = null, wdef = null) {
       if (d < 26 * r.s + 10 + extra * .5 && d < hd) { hd = d; hit = o; }
     }
   }
+  of_swung(r, hit, hx, hy, 26 * r.s + 10 + extra * .5); // only for the picture
   if (isMini() && G.mini && G.mini.punchAt) G.mini.punchAt(r, hx, hy);
   const mega = r.mega || G.eventMega ? 2.1 : 1;
   for (const it of items) {
@@ -4235,7 +4236,7 @@ function aiMini(r, dt) {
   if (here && here.off) r.move = r.p.pelvis.x < W / 2 ? 1 : -1;
 }
 
-function drawHazards(layer) { atHeads(() => levelArt(layer)); }
+function drawHazards(layer) { atHeads(() => levelArt(layer)); if (layer === 'bed') of_swings(of_swish); }
 function levelArt(layer) {
   if (!isMini() || !G.mini) return;
   for (const h of G.hz) if (HZ[h.k].draw) HZ[h.k].draw(h, layer);
@@ -18007,7 +18008,7 @@ const of_pic = {}, of_keep = new Map();
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.d[j * w + i] = num(d[(Y + j) * im.width + X + i]);
       of_pic[k] = b;
     }
-    of_ok = true;
+    of_ok = true; of_warm();
   };
   im.src = OF_ATLAS;
 }
@@ -18057,7 +18058,11 @@ function of_round(b, f, k, wob) {
     const i = (y + Y) * o.w + x + X; if (x + X < 0 || x + X >= o.w || y + Y < 0 || y + Y >= o.h) continue;
     let c = of_at(b, Math.floor(cx + u * sx), Math.floor(qy + v * sy)) || 6;
     if (c < 3) c = 5;
-    if (!up) { const m = v - .56 - (u - .1) * (u - .1) * .55; if (m > 0) c = m > .2 || u < -.42 ? 9 : 8; }
+    // the pale belly: a ragged edge of fur, a lit patch in the middle, shade underneath and toward his back legs
+    if (!up) {
+      const m = v - .54 - (u - .1) * (u - .1) * .55 + ((x * 7 + (x >> 1) * 5) % 5 - 2) * .014;
+      if (m > 0) { const d = m + Math.abs(u - .16) * .28; c = d > .33 || (d > .29 && x + y & 1) ? 10 : m < .05 || d > .2 || u < -.44 || (d > .17 && x + y & 1) ? 9 : 8; }
+    }
     const e = (Math.abs(u) + 1 / rx) ** 2 + (Math.abs(v) + 1 / ry) ** 2 > 1;
     if (e && o.d[i]) c = v > .1 ? 2 : c;
     o.d[i] = c;
@@ -18153,52 +18158,59 @@ function of_scarf(o, x, y, ang, sc, style) {
     o.d[Y * o.w + X] = c;
   }
 }
-// kept pictures: when there are too many, the ones not used lately go
-let of_hot = new Map(), of_old = new Map();
+// kept pictures: when they get to be too much (counted in pixels), the ones not used lately go
+let of_hot = new Map(), of_old = new Map(), of_sum = 0;
 function of_cache(id, make) {
   let v = of_hot.get(id); if (v) return v;
   v = of_old.get(id) || make();
   of_hot.set(id, v);
-  if (of_hot.size > 500) { of_old = of_hot; of_hot = new Map(); }
+  if ((of_sum += v.w * v.h) > 2.2e6) { of_old = of_hot; of_hot = new Map(); of_sum = 0; }
   return v;
 }
 const of_turn = (x, y, ang) => { const c = Math.cos(ang * OF_D), s = Math.sin(ang * OF_D); return [x * c - y * s, x * s + y * c]; };
-// a finished picture: trimmed, with its middle at (ox, oy)
+// a finished picture: trimmed, with its middle at (ox, oy) and a number of its own
+let of_nr = 0;
 function of_trim(o, ox, oy) {
   let x0 = o.w, y0 = o.h, x1 = -1, y1 = -1;
   for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) if (o.d[y * o.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) return { ...of_new(1, 1), ox: 0, oy: 0, cv: {} };
+  if (x1 < 0) return { ...of_new(1, 1), ox: 0, oy: 0, cv: {}, id: ++of_nr };
   const n = of_new(x1 - x0 + 1, y1 - y0 + 1);
   for (let y = 0; y < n.h; y++) n.d.set(o.d.subarray((y + y0) * o.w + x0, (y + y0) * o.w + x1 + 1), y * n.w);
-  n.ox = ox - x0; n.oy = oy - y0; n.cv = {};
+  n.ox = ox - x0; n.oy = oy - y0; n.cv = {}; n.id = ++of_nr;
   return n;
 }
-// the cat itself: body, bandana and head, turned. ang: body, ha: head, big: head size on top of the usual, q: output size
-function of_cat(kind, name, wob, ang, head, ha, big, q, style) {
-  return of_cache(`c|${kind}|${name}|${wob}|${ang}|${head}|${ha}|${big}|${q}|${style}`, () => {
-    const B = of_body(kind, name, wob), K = OF_KIND[kind], sc = K.sc * q, R = Math.ceil(80 * sc + 26 * big * q), o = of_new(R * 2, R * 2);
-    of_put(o, B.b, B.c[0], B.c[1], R, R, ang, sc);
+// an empty grid just big enough for a picture turned about (ax, ay); that point lands on (.x, .y)
+function of_room(w, h, ax, ay, ang, sc) {
+  let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  for (const [i, j] of [[0, 0], [w, 0], [0, h], [w, h]]) { const [x, y] = of_turn((i - ax) * sc, (j - ay) * sc, ang); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const X = 2 - Math.floor(x0), Y = 2 - Math.floor(y0), o = of_new(X + Math.ceil(x1) + 2, Y + Math.ceil(y1) + 2);
+  o.x = X; o.y = Y; return o;
+}
+// the cat himself: body and bandana, turned. ang: how far, q: output size. His head is a picture of its own (of_skull), so it
+// can move by single pixels while the body turns in steps
+function of_cat(kind, name, wob, ang, q, style) {
+  return of_cache(`c|${kind}|${name}|${wob}|${ang}|${q}|${style}`, () => {
+    const B = of_body(kind, name, wob), sc = OF_KIND[kind].sc * q, o = of_room(B.b.w, B.b.h, B.c[0], B.c[1], ang, sc);
+    of_put(o, B.b, B.c[0], B.c[1], o.x, o.y, ang, sc);
     of_rim(o);
     const [nx, ny] = of_turn((B.neck[0] - B.c[0]) * sc, (B.neck[1] - B.c[1]) * sc, ang);
-    of_scarf(o, R + nx, R + ny, ang + B.neck[2], sc * (kind === 'baby' ? 1.15 : 1), style);
-    const hs = K.hs * big * q, swap = !B.own || hs / sc > 1.4;
-    if (swap) {
-      const H = of_head(kind, head), [hx, hy] = of_turn((B.head[0] - B.c[0]) * sc, (B.head[1] - B.c[1]) * sc, ang);
-      const X = R + Math.round(hx), Y = R + Math.round(hy);
-      if (Math.abs(hs - 1) < .01) of_put(o, H.b, H.c[0], H.c[1], X, Y, ha, 1);
-      else { const t = of_new(o.w, o.h); of_put(t, H.bare, H.c[0], H.c[1], X, Y, ha, hs); of_rim(t); for (let i = 0; i < t.d.length; i++) if (t.d[i]) o.d[i] = t.d[i]; }
-    }
-    // tidy the outer edge once more: the head may have covered part of it
-    for (let y = 1; y < o.h - 1; y++) for (let x = 1; x < o.w - 1; x++) { const i = y * o.w + x, v = o.d[i]; if (v > 2 && (v < 14 || v > 18) && of_edge(o, x, y)) o.d[i] = 2; }
-    return of_trim(o, R, R);
+    of_scarf(o, o.x + nx, o.y + ny, ang + B.neck[2], sc * (kind === 'baby' ? 1.15 : 1), style);
+    return of_trim(o, o.x, o.y);
+  });
+}
+// his head. ha: how far it is turned, big: size on top of the usual
+function of_skull(kind, name, ha, big, q) {
+  return of_cache(`h|${kind}|${name}|${ha}|${big}|${q}`, () => {
+    const H = of_head(kind, name), hs = OF_KIND[kind].hs * big * q, o = of_room(H.b.w, H.b.h, H.c[0], H.c[1], ha, hs), own = Math.abs(hs - 1) < .01;
+    of_put(o, own ? H.b : H.bare, H.c[0], H.c[1], o.x, o.y, ha, own ? 1 : hs);
+    if (!own) of_rim(o);
+    // turning breaks the outline here and there: every edge pixel is dark again
+    for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = y * o.w + x, v = o.d[i]; if (v > 2 && (v < 14 || v > 18) && of_edge(o, x, y)) o.d[i] = 2; }
+    return of_trim(o, o.x, o.y);
   });
 }
 // a loose picture (gear, effects), turned
-const of_part = (id, b, ang, sc) => of_cache(`p|${id}|${ang}|${sc}`, () => {
-  const R = Math.ceil(Math.hypot(Math.max(b.ax, b.w - b.ax), Math.max(b.ay, b.h - b.ay)) * sc) + 2, o = of_new(R * 2, R * 2);
-  of_put(o, b, b.ax, b.ay, R, R, ang, sc);
-  return of_trim(o, R, R);
-});
+const of_part = (id, b, ang, sc) => of_cache(`p|${id}|${ang}|${sc}`, () => { const o = of_room(b.w, b.h, b.ax, b.ay, ang, sc); of_put(o, b, b.ax, b.ay, o.x, o.y, ang, sc); return of_trim(o, o.x, o.y); });
 // the tail is worked out as a curve, so it can bend. a: the way it sets off, bend: how much it curls up, puff: fur on end
 const OF_TAIL = { normal: [30, 3.4], big: [42, 5.4], baby: [17, 2.7], fat: [25, 4.4], monkey: [56, 2.5], dino: [32, 6] };
 function of_tail(kind, a, bend, puff, q, dino) {
@@ -18242,14 +18254,17 @@ function of_vec(id, w, h, ax, ay, fn, t = 0) {
   ctx.setTransform(4, 0, 0, 4, ax * 4, ay * 4); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   try { fn(of_bx); } finally { ctx = c0; G.t = t0; }
   const d = new Uint32Array(of_bx.getImageData(0, 0, w * 4, h * 4).data.buffer), ink = of_rgb(INK); b = of_new(w, h); b.ax = ax; b.ay = ay;
+  const W4 = w * 4, cs = [], cn = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const cn = new Map(); let n = 0, best = 0, bn = 0;
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      const c = d[(y * 4 + j) * w * 4 + x * 4 + i]; if (c >>> 24 < 100) continue;
-      n++; const q = (cn.get(c) || 0) + (c === ink ? 1.7 : 1); cn.set(c, q); if (q > bn) { bn = q; best = c; }
+    let n = 0, k = 0, best = 0;
+    for (let j = 0, o = y * 4 * W4 + x * 4; j < 4; j++, o += W4) for (let i = 0; i < 4; i++) {
+      const c = d[o + i]; if (c >>> 24 < 100) continue;
+      let q = 0; while (q < k && cs[q] !== c) q++; if (q === k) { cs[k] = c; cn[k++] = 0; }
+      n++; cn[q] += c === ink ? 1.7 : 1;
     }
-    if (n > 7) b.d[y * w + x] = of_num(best & 255, best >> 8 & 255, best >> 16 & 255);
+    if (n > 7) { for (let q = 1; q < k; q++) if (cn[q] > cn[best]) best = q; const c = cs[best]; b.d[y * w + x] = of_num(c & 255, c >> 8 & 255, c >> 16 & 255); }
   }
+  b = of_trim(b, ax, ay); b.ax = b.ox; b.ay = b.oy;
   of_keep.set('v|' + id, b);
   return b;
 }
@@ -18263,17 +18278,22 @@ function of_txt(id, rows, ax, ay) {
   return b;
 }
 // hats: the old drawings (a head of radius 11.5 at the origin), a touch smaller so they sit between the ears. [x, y, size]
-const OF_HAT = { cap: [0, 2, 1], flower: [-1, 1, 1.1], helmet: [0, 0, 1], headphones: [-1, 1, .95], mohawk: [0, 2, 1], bonnet: [-1, 1, 1], halo: [0, 0, 1], afro: [-3, -3, .88], beanie: [0, 1, 1], propeller: [0, 1, 1], pumpkin: [0, 1, 1], sombrero: [0, 1, .95], horns: [0, 1, 1.1], antennae: [0, 1, 1], bunny: [0, 2, 1] };
+const OF_HAT = { cap: [0, 2, 1], flower: [-1, 1, 1.1], helmet: [0, 0, 1], headphones: [-1, 1, .95], mohawk: [0, 2, 1], bonnet: [-1, 1, 1], halo: [0, 0, 1], afro: [0, 1, .95], beanie: [0, 1, 1], propeller: [0, 1, 1], pumpkin: [0, 1, 1], sombrero: [0, 1, .95], horns: [0, 1, 1.1], antennae: [0, 1, 1], bunny: [0, 2, 1] };
 const OF_HATT = { propeller: [0, .04, .063, .09], antennae: [0, .26, .52, .78], chickenhat: [0, .25], halo: [0, .5, 1.05, 1.6] };
-function of_hat(hat, col) {
+function of_hat(hat, col, time = G.t) {
   if (!hat || hat === 'none') return null;
-  const t = OF_HATT[hat], n = t ? Math.floor(G.t * (hat === 'propeller' ? 16 : hat === 'halo' ? 2 : 5)) % t.length : 0, own = hat === 'cap' || hat === 'propeller' || hat === 'beanie' || hat === 'afro';
+  const t = OF_HATT[hat], n = t ? Math.floor(time * (hat === 'propeller' ? 16 : hat === 'halo' ? 2 : 5)) % t.length : 0, own = hat === 'cap' || hat === 'propeller' || hat === 'beanie' || hat === 'afro';
   const id = `hat|${hat}|${own ? col : ''}|${n}`, [x, y, k] = OF_HAT[hat] || [0, 1, 1];
   return [id, of_vec(id, 60, 62, 30, 46, c => {
     c.translate(x, y); c.scale(k, k);
     if (hat === 'chickenhat') { const im = SPR.chicken[n % SPR.chicken.length]; c.imageSmoothingEnabled = false; c.drawImage(im, -13, -32, 26, 26 * im.height / im.width); return; }
     if (hat === 'helmet') { // a clear bowl: only its rim and a glint, so the face shows
       c.lineWidth = 1.6; c.strokeStyle = INK; c.beginPath(); c.arc(1, 0, 17, 0, 7); c.stroke(); c.lineWidth = 1.4; c.strokeStyle = '#bfe0f5'; c.beginPath(); c.arc(1, 0, 15.4, 0, 7); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.arc(1, 0, 12.5, Math.PI * 1.15, Math.PI * 1.42); c.stroke(); return;
+    }
+    if (hat === 'afro') { // big and round, but it sits back so his eyes stay clear
+      const puff = (e, f) => { c.fillStyle = f; for (const [x, y, r] of [[-4, -17, 13], [-13, -11, 9], [6, -16, 9], [-14, -3, 6.5], [-11, -23, 8], [3, -24, 8]]) { c.beginPath(); c.arc(x, y, r + e, 0, 7); c.fill(); } };
+      puff(1, INK); puff(-.6, '#4a2e1c'); c.fillStyle = '#6f4a30'; for (const [x, y] of [[-12, -22], [-6, -26], [1, -26], [-16, -13], [-9, -16], [-1, -19], [7, -19], [-15, -4], [-3, -11]]) { c.fillRect(x, y, 3, 1.2); c.fillRect(x - 1, y + 1, 1.2, 2); }
+      c.fillStyle = INK; c.fillRect(-1, -35, 7, 14); c.fillStyle = col; c.fillRect(0, -34, 5, 5); for (const x of [0, 2, 4]) c.fillRect(x, -29, 1.1, 7); return;
     }
     drawHatClassic(hat, 1, col);
   }, t ? t[n] : 0)];
@@ -18354,7 +18374,7 @@ const OF_FLAP = { cape: 7, scarf: 7, wings: 9, batwings: 9, jetpack: 20 };
 function of_back(r, on) {
   const b = r.back; if (!OF_BACK[b]) return null;
   const own = b === 'cape' || b === 'scarf', sp = OF_FLAP[b], fast = (b === 'wings' || b === 'batwings') && !r.touch ? 1.9 : 1, n = !sp || (b === 'jetpack' && !on) ? 0 : Math.floor(G.t * sp * fast + r.id) % 4;
-  const id = `back|${b}|${own ? r.capeCol : ''}|${n}|${on ? 1 : 0}`;
+  const id = `back|${b}|${own ? r.capeCol : ''}|${n}|${on && b === 'jetpack' ? 1 : 0}`;
   return [id, of_vec(id, 88, 74, 48, 40, c => OF_BACK[b](c, n, r.capeCol, on))];
 }
 // the umbrella, open for floating down
@@ -18368,27 +18388,28 @@ function of_weapon(k) {
   const w = WEAPONS[k]; if (!w) return null;
   const id = 'wpn|' + k, g = of_keep.get(id); if (g) return [id, g];
   const im = (SPR[w.sprite || k] || [])[0]; if (!im) return null;
-  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
-  const d = x.getImageData(0, 0, c.width, c.height).data, a = of_new(c.width, c.height);
+  of_big.width = im.width; of_big.height = im.height; of_bx.drawImage(im, 0, 0);
+  const d = of_bx.getImageData(0, 0, im.width, im.height).data, a = of_new(im.width, im.height);
   for (let i = 0; i < a.d.length; i++) if (d[i * 4 + 3] > 127) a.d[i] = of_num(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
   const b = of_x2(a); b.ax = b.w / 2; b.ay = b.h / 2;
   of_keep.set(id, b);
   return [id, b];
 }
-// three claws raking down in front of the paw (n: 0 to 3), or one wide sweep for a weapon
-function of_claw(n, wide, tint) {
-  const id = `claw|${n}|${wide ? 1 : 0}|${tint}`; let b = of_keep.get(id); if (b) return [id, b];
-  const S = 64, o = of_new(S, S), A = [[-1.5, -.45], [-1.45, .35], [-.95, .95], [-.1, 1.15]][n], T = of_n(tint);
-  const mark = (x, y) => {
-    const q = Math.hypot(x, y), a = Math.atan2(y, x), u = (a - A[0]) / (A[1] - A[0]); if (u < 0 || u > 1) return 0;
-    if (wide) { const w = 7 * Math.sin(Math.PI * Math.pow(u, .7)) * (n === 3 ? .5 : 1); return q < 30 && q > 30 - w ? (q > 30 - w * .55 ? 13 : T) : 0; }
-    for (const [R, k] of [[29, 1], [22, 1.15], [15, .9]]) { const w = 2.5 * k * Math.sin(Math.PI * Math.pow(u, .8)) * (n === 3 ? .6 : 1); const e = R - q + 1.5 * u; if (Math.abs(e) < w) return e > w * .35 ? T : 13; }
-    return 0;
-  };
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) o.d[y * S + x] = mark(x + .5 - 20, y + .5 - 32);
-  b = of_new(S, S); b.d.set(o.d); b.ax = 20; b.ay = 32;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (!o.d[y * S + x] && OF_N4.some(([i, j]) => of_at(o, x + i, y + j))) b.d[y * S + x] = 1;
+// claws, on a 64 pixel grid with the middle at (32, 32); n is how far along (0 to 3)
+//   miss: two thin lines in the air, their outer edge 29 pixels out from the middle. mwide: the same for a weapon, one thin sweep
+//   hit:  three fat rips, right across whoever got it. bonk: a weapon's, a ring of spikes flying apart
+const OF_CLAW = { miss: 0, mwide: 0, hit: 1, bonk: 1 };
+function of_claw(kind, n, tint) {
+  const id = `claw|${kind}|${n}|${tint}`; let b = of_keep.get(id); if (b) return [id, b];
+  const S = 64, o = of_new(S, S), T = of_n(tint), A = [[-1.15, -.2], [-1.05, .45], [-.55, .85], [.1, .95]][n], thin = [1, 1, .7, .45][n];
+  const arc = (x, y, R, w, k) => { const q = Math.hypot(x, y), u = (Math.atan2(y, x) - A[0]) / (A[1] - A[0]); if (u < 0 || u > 1) return 0; const t = w * Math.sin(Math.PI * Math.pow(u, k)), e = R - q; return e >= 0 && e < t ? e < t * .5 ? T : 13 : 0; };
+  // one rip: straight down and forward with a little belly to it, fat in the middle, sharp at both ends
+  const rip = (x, y, i) => { const L = i ? 19 : 24, v = (y + L) / (2 * L); if (v < [0, 0, .12, .5][n] || v > [.72, 1, 1, 1][n]) return 0; const e = x - (i * 12 - 9 + 18 * v + 5 * Math.sin(Math.PI * v)), t = [4.6, 4.2, 2.8, 1.5][n] * Math.sin(Math.PI * Math.pow(v, .85)); return Math.abs(e) < t ? e > -t * .25 ? 13 : T : 0; };
+  const bonk = (x, y) => { const q = Math.hypot(x, y), a = Math.atan2(y, x) / (Math.PI / 4), i = Math.round(a), e = Math.abs(q * Math.sin((a - i) * Math.PI / 4)), r0 = [5, 10, 17, 24][n], r1 = [i % 2 ? 19 : 25, i % 2 ? 24 : 30, i % 2 ? 27 : 31, i % 2 ? 28 : 31][n], w = [4.4, 4.2, 3, 1.6][n] * (r1 - q) / (r1 - r0); return q > r0 && q < r1 && e < w ? e < w * .5 ? 13 : T : 0; };
+  const mark = (x, y) => kind === 'miss' ? arc(x, y, 29, 3.4 * thin, .8) || arc(x, y, 21, 2.6 * thin, .8) : kind === 'mwide' ? arc(x, y, 29, 4 * thin, .7) : kind === 'bonk' ? bonk(x, y) : rip(x, y, -1) || rip(x, y, 0) || rip(x, y, 1);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) o.d[y * S + x] = mark(x + .5 - 32, y + .5 - 32);
+  b = of_new(S, S); b.d.set(o.d); b.ax = b.ay = 32;
+  if (OF_CLAW[kind]) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (!o.d[y * S + x] && OF_N4.some(([i, j]) => of_at(o, x + i, y + j))) b.d[y * S + x] = 1;
   of_keep.set(id, b);
   return [id, b];
 }
@@ -18423,7 +18444,7 @@ function of_anim(r) {
   const lag = k => 1 - Math.exp(-dt * k);
   a.vx += (v.x - a.vx) * lag(22); a.vy += (v.y - a.vy) * lag(30);
   // turning round: a very quick squeeze, and never twice in a blink
-  if (want !== a.dir && G.t - a.flipT > .09) { a.dir = want; a.flipT = G.t; a.ang = -a.ang; a.qa = -a.qa; a.ta = a.ta; }
+  if (want !== a.dir && G.t - a.flipT > .09) { a.dir = want; a.flipT = G.t; a.ang = -a.ang; a.qa = -a.qa; a.na = -(a.na || 0); }
   const dir = a.dir, tilt = of_wrap(Math.atan2(nk.y - pl.y, nk.x - pl.x) / OF_D + 90) * dir, dw = of_wrap(tilt - a.tl);
   a.tl = tilt; if (dt > 0) a.w += (dw / dt - a.w) * lag(12);
   let low = -1e9; for (const p of r.list) if (p.y + p.r > low) low = p.y + p.r;
@@ -18431,10 +18452,10 @@ function of_anim(r) {
   const vx = a.vx * dir, vy = a.vy, sp = Math.hypot(vx, vy);
   // things that just happened
   if (r.flashT > G.t && r.flashT > a.lf + .02) { a.hitT = G.t; a.hitN++; of_fur(r, a, sp); } a.lf = Math.max(a.lf, r.flashT || 0);
-  if (r.punchT > a.lp + .05 && !r.lost) { a.pT = G.t; a.pn++; } a.lp = r.punchT;
+  if (r.punchT > a.lp + .05 && !r.lost) { a.pT = G.t; a.pn++; a.pa = null; } a.lp = r.punchT;
   // light hops off the bed do not count as leaving it
   const real = r.touch && !r.kin; a.gone = real ? 0 : (a.gone || 0) + dt;
-  const touch = real || (a.on > 0 && a.gone < .1 && vy > -170 && !r.kin && !r.slam), off = touch && vy < -330;
+  const touch = real || (a.on > 0 && a.gone < (a.st === 'walk' || a.st === 'run' ? .16 : .1) && vy > -170 && !r.kin && !r.slam), off = touch && (vy < -330 || (a.st === 'rise' && vy < -70 && a.on < .2));
   if (touch && a.air > .1 && a.vy > 150) { a.landT = G.t; a.landV = sp; }
   if (touch && a.sl && !r.slam) { a.landT = G.t; a.landV = 2000; of_prints(r, a, low); }
   a.sl = r.slam && !r.lost;
@@ -18459,12 +18480,14 @@ function of_anim(r) {
     st = 'hang'; S.f = 'hang' + (G.t % 3.4 > 3.2 ? 2 : [0, 1, 3, 1][Math.floor(G.t * 3.2 + r.id) % 4]); S.ang = clamp(-a.vx * dir * .09, -16, 16); S.keep = 0;
   } else if (r.seat || (a.car && tp > .27 && th > .3)) {
     st = 'drive'; const dv = r.seat && r.seat.V ? 1 : 0; S.f = 'drive' + (Math.abs(vx) > 60 ? [0, 1, 0, 2][cyc(4, 5)] : 0); S.ang = r.seat ? tilt : 0; S.g = 0; S.hd = sp > 700 ? 'shock' : dv && sp > 260 ? 'laugh' : 'calm'; S.lv = .6;
-  } else if (r.onLadder || (!touch && G.t - (r.wallT || -9) < .12)) {
+  } else if (r.onLadder || (!touch && G.t - (r.wallT || -9) < (a.st === 'climb' ? .2 : .12))) {
     st = 'climb'; if (!r.onLadder && r.wallDir) a.dir = -r.wallDir; a.cl = (a.cl || 0) + dt * (r.onLadder ? 9 : 4); S.f = 'climb' + Math.floor(a.cl) % 4; S.ang = -20; S.g = 0;
   } else if (tp < .27 && !(r.weapon && (r.weapon.k === 'blower' || r.weapon.k === 'launcher'))) {
     // the swipe: the paw is out on the very first frame
-    st = 'swipe'; S.f = tp < .1 ? 'swipe2' : tp < .16 ? 'swipe1' : tp < .22 ? 'swipe3' : 'swipe4'; S.hd = 'grr'; S.keep = 0;
-    S.ang = touch ? (tp < .16 ? 8 : 0) : clamp(tilt * .6 + 12, -40, 45);
+    const w = of_blow(r, .3), near = w && !w.on && w.gap < w.x + w.R - 12; // nobody hit, but close: a shorter arm
+    st = 'swipe'; S.f = tp < .1 && !near ? 'swipe2' : tp < .16 ? 'swipe1' : tp < .22 ? 'swipe3' : 'swipe4'; S.hd = 'grr'; S.keep = 0;
+    if (a.pa == null) a.pa = touch ? 0 : clamp(Math.round(tilt * .35 / 15) * 15, -30, 30); // he holds the lean he started with
+    S.ang = a.pa;
   } else if (th < (touch ? .3 : .5) && !r.slam) {
     // hit: thrown back belly up, fur on end; hard hits keep him tumbling
     st = 'hit'; S.hd = 'shock'; S.keep = 0; S.f = th < .07 ? 'recoil0' : 'recoil' + (1 + Math.floor((th - .07) * 14) % 3);
@@ -18481,11 +18504,13 @@ function of_anim(r) {
     }
   } else {
     // on his feet
-    const tL = G.t - a.landT, lying = Math.abs(tilt) > 62 && a.on < 1.2, go = r.walk || Math.abs(vx) > 48, moving = go || ((a.st === 'walk' || a.st === 'run') && a.halt < .13), run = Math.abs(vx) > (a.st === 'run' ? 150 : 195) * walkK;
-    a.halt = go ? 0 : (a.halt || 0) + dt;
+    const tL = G.t - a.landT, lying = Math.abs(tilt) > (a.st === 'tumble' ? 40 : 62) && a.on < 1.2, legs = a.st === 'walk' || a.st === 'run', av = Math.abs(vx), go = av > (legs ? 24 : 48);
+    // he starts at once when he means it, and keeps his gait a moment, so small changes of speed do not make him stutter
+    a.halt = go ? 0 : (a.halt || 0) + dt; a.off = go ? (a.off || 0) + dt : 0;
+    const moving = legs ? go || a.halt < .2 : go && (av > 85 || a.off > .06), run = a.st === 'run' ? av > 125 * walkK || since < .2 : av > (a.st === 'walk' && since < .2 ? 300 : 195) * walkK;
     if (lying) { st = 'tumble'; S.f = 'curl'; S.ang = tilt * .8; S.hd = 'shock'; S.lv = 1; }
     else if (tL < (a.landV > 1500 ? .26 : .1)) { st = 'land'; S.f = a.landV > 700 ? 'splat' : 'land'; S.hd = a.landV > 1500 ? 'grr' : 'calm'; S.keep = 0; }
-    else if (vy < (a.st === 'push' ? -90 : -170) && a.on < 1) { st = 'push'; S.f = 'spring'; S.ang = -12; S.hd = 'happy'; S.keep = .08; }
+    else if (vy < (a.st === 'push' ? -90 : legs ? -240 : -170) && a.on < 1) { st = 'push'; S.f = 'spring'; S.ang = -12; S.hd = 'happy'; S.keep = .08; }
     else if ((tL < .34 && a.landV > 420) || r.crouch) { st = 'crouch'; S.f = r.crouch || tL > .2 ? (cyc(2, 9) ? 'wiggle' : 'crouch') : 'crouch'; }
     else if (of_glad(r)) {
       st = 'dance'; const k = Math.floor(G.t * 5 + r.id) % 8; S.f = ['up', 'cheer', 'up2', 'wave', 'up', 'cheer', 'wave', 'up2'][k]; S.hd = 'laugh'; S.dy = k % 2 ? 5 : 0; a.dir = Math.floor(G.t * 1.25 + r.id) % 2 ? 1 : -1; S.keep = 0;
@@ -18510,10 +18535,12 @@ function of_anim(r) {
     if (S.keep && since < S.keep && a.st !== 'swipe' && a.st !== 'hit') { S.f = a.f; } else { a.st = st; a.stT = G.t; }
   }
   a.f = S.f; a.hd = S.hd;
-  // the turn eases, except when he spins; then it lands on 15 degree steps, with a little stickiness
-  const free = st === 'spin' || st === 'ko' || st === 'drive' || st === 'tumble', da = of_wrap(S.ang - a.ang), max = 900 * dt;
+  // the turn eases, except when he spins or swipes; then it lands on 15 degree steps (finer when he is thrown), with a little
+  // stickiness
+  const free = st === 'spin' || st === 'ko' || st === 'drive' || st === 'tumble' || st === 'swipe', step = st === 'hit' ? 7.5 : 15, da = of_wrap(S.ang - a.ang), max = 900 * dt;
   a.ang = free ? S.ang : of_wrap(a.ang + clamp(da, -max, max));
-  if (Math.abs(of_wrap(a.ang - a.qa)) > 9.5) a.qa = of_wrap(Math.round(a.ang / 15) * 15);
+  if (Math.abs(of_wrap(a.ang - a.qa)) > step * .63 || a.qa % step) a.qa = of_wrap(Math.round(a.ang / step) * step);
+  a.na = free ? a.ang : of_wrap((a.na ?? a.ang) + clamp(of_wrap(a.ang - (a.na ?? a.ang)), -400 * dt, 400 * dt));
   a.gy = S.g; a.dy = S.dy; a.lv = S.lv;
   // the tail: trails behind the way he is going, swishes when he is still, curls when he is happy
   const F = OF_FRAMES[a.f];
@@ -18553,36 +18580,65 @@ function of_prints(r, a, y) {
 }
 
 // ---- 5. drawing ----
-// canvases for a picture: its colors for one team, or its outline
-function of_canvas(p, key, paint) {
-  let c = p.cv[key]; if (c) return c;
-  c = document.createElement('canvas'); const g = paint(p); c.width = g.w; c.height = g.h; c.ox = g.ox; c.oy = g.oy;
-  const im = new ImageData(g.w, g.h); im.data.set(new Uint8ClampedArray(g.px.buffer)); c.getContext('2d').putImageData(im, 0, 0);
-  return p.cv[key] = c;
-}
 const of_u32 = new Map(), of_c32 = h => { let v = of_u32.get(h); if (v === undefined) { v = of_rgb(h); of_u32.set(h, v); } return v; };
 // the 8-Bit skin has 16 colors: the coat goes to flat orange with dark stripes there
 const OF_8 = ['', '#000000', '#000000', '#7e2553', '#ab5236', '#ab5236', '#ffa300', '#ffa300', '#fff1e8', '#ffccaa', '#ffccaa', '#ff77a8', '#ff004d', '#ffffff', '#5f574f', '#c2c3c7'];
-function of_fill(p, col, arcade) {
-  return of_canvas(p, 'f' + col + (arcade ? 8 : ''), p => {
-    const px = new Uint32Array(p.d.length), T = [col, of_mix(col, '#16132c', .42), of_mix(col, '#ffffff', .78)].map(of_c32);
-    for (let i = 0; i < px.length; i++) { const v = p.d[i]; if (v) px[i] = v > 15 && v < 19 ? T[v - 16] : of_c32(arcade && v < 16 ? OF_8[v] : OF_COL[v]); }
-    return { w: p.w, h: p.h, ox: p.ox, oy: p.oy, px };
-  });
+// the color numbers as real colors, for one team color. pale: half white, for a cat that was just hit
+const of_fc = new Map();
+function of_paint(col, arcade, pale) {
+  const key = col + (arcade ? 8 : '') + (pale ? 'w' : ''); let C = of_fc.get(key); if (C && C.length === OF_COL.length) return C;
+  C = Uint32Array.from(OF_COL, (h, v) => { if (!v) return 0; h = v > 15 && v < 19 ? [col, of_mix(col, '#16132c', .42), of_mix(col, '#ffffff', .78)][v - 16] : arcade && v < 16 ? OF_8[v] : h; return of_c32(pale ? of_mix(h, '#ffffff', .5) : h); });
+  of_fc.set(key, C); return C;
 }
-function of_line(p, col, wd) {
-  return of_canvas(p, 'o' + col + wd, p => {
-    const m = wd, w = p.w + m * 2, h = p.h + m * 2, n = w * h, M = new Uint8Array(n), px = new Uint32Array(n), c = of_c32(col), near = [];
-    for (let j = -wd; j <= wd; j++) for (let i = -wd; i <= wd; i++) if (Math.abs(i) + Math.abs(j) <= wd + (wd > 1 ? 1 : 0)) near.push(j * w + i);
-    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.d[y * p.w + x]) M[(y + m) * w + x + m] = 1;
-    // only round the outside: gaps inside a picture (a helmet's bowl, a halo) stay clear
-    const todo = new Int32Array(n * 4 + 1); let k = 1;
-    while (k) { const i = todo[--k]; if (M[i]) continue; M[i] = 2; const x = i % w; if (x) todo[k++] = i - 1; if (x < w - 1) todo[k++] = i + 1; if (i >= w) todo[k++] = i - w; if (i < n - w) todo[k++] = i + w; }
-    for (let i = 0; i < n; i++) if (M[i] === 1) { px[i] = c; if (M[i - 1] === 2 || M[i + 1] === 2 || M[i - w] === 2 || M[i + w] === 2) for (const d of near) if (M[i + d] === 2) px[i + d] = c; }
-    return { w, h, ox: p.ox + m, oy: p.oy + m, px };
-  });
+// where a picture's outline goes, wd pixels thick, as x, y, x, y...: only round the outside, gaps inside a picture (a helmet's
+// bowl, a halo) stay clear
+let of_m = new Uint8Array(0), of_st = new Int32Array(0);
+function of_ring(p, wd) {
+  const key = 'r' + wd; if (p[key]) return p[key];
+  const w = p.w + wd * 2 + 2, h = p.h + wd * 2 + 2, n = w * h, o = [], near = [], e = wd + 1;
+  if (of_m.length < n) { of_m = new Uint8Array(n); of_st = new Int32Array(n); }
+  const M = of_m.fill(0, 0, n), st = of_st;
+  for (let y = 0; y < p.h; y++) for (let x = 0, i = (y + e) * w + e, j = y * p.w; x < p.w; x++) if (p.d[j + x]) M[i + x] = 1;
+  // everything reachable from the corner is outside. The rows may run into each other: their ends are always empty
+  let k = 1; st[0] = 0; M[0] = 2;
+  while (k) {
+    const i = st[--k];
+    if (i + 1 < n && !M[i + 1]) { M[i + 1] = 2; st[k++] = i + 1; } if (i && !M[i - 1]) { M[i - 1] = 2; st[k++] = i - 1; }
+    if (i + w < n && !M[i + w]) { M[i + w] = 2; st[k++] = i + w; } if (i >= w && !M[i - w]) { M[i - w] = 2; st[k++] = i - w; }
+  }
+  for (let j = -wd; j <= wd; j++) for (let i = -wd; i <= wd; i++) if (Math.abs(i) + Math.abs(j) <= wd + (wd > 1 ? 1 : 0)) near.push(j * w + i);
+  for (let y = e; y < h - e; y++) for (let x = e; x < w - e; x++) { const i = y * w + x; if (M[i] === 1 && (M[i - 1] > 1 || M[i + 1] > 1 || M[i - w] > 1 || M[i + w] > 1)) for (const d of near) if (M[i + d] === 2) { M[i + d] = 3; const q = i + d; o.push(q % w - e, (q / w | 0) - e); } }
+  return p[key] = Int16Array.from(o);
 }
-function of_white(p) { return of_canvas(p, 'w', p => { const px = new Uint32Array(p.d.length); for (let i = 0; i < px.length; i++) if (p.d[i]) px[i] = 0xffffffff; return { w: p.w, h: p.h, ox: p.ox, oy: p.oy, px }; }); }
+// a canvas for a single picture on its own, with an outline or without
+function of_fill(p, col, arcade, ring, wd = 0) {
+  const key = col + (arcade ? 8 : '') + (ring || '') + wd; let c = p.cv[key]; if (c) return c;
+  c = document.createElement('canvas'); c.width = p.w + wd * 2; c.height = p.h + wd * 2; c.ox = p.ox + wd; c.oy = p.oy + wd;
+  const im = new ImageData(c.width, c.height); of_lay(new Uint32Array(im.data.buffer), c.width, p, wd, wd, of_paint(col, arcade), ring && of_c32(ring), wd); c.getContext('2d').putImageData(im, 0, 0);
+  return p.cv[key] = c;
+}
+// put one picture (or, with no colors, just its outline) into raw pixels
+function of_lay(px, W2, p, x, y, C, ring, wd) {
+  if (ring) { const R = of_ring(p, wd); for (let i = 0; i < R.length; i += 2) px[(y + R[i + 1]) * W2 + x + R[i]] = ring; }
+  if (C) for (let j = 0, k = 0, d = p.d; j < p.h; j++) for (let i = (y + j) * W2 + x, e = i + p.w; i < e; i++, k++) if (d[k]) px[i] = C[d[k]];
+}
+// a cat and all he wears on one canvas of his own: every outline first, then every picture. Only put together again when
+// something about him changed. L: [picture, x, y, in front?, outline: 0 the team's, 1 ink, 2 none, goes pale when hit?]
+const of_im = new ImageData(512, 512), of_px = new Uint32Array(of_im.data.buffer);
+function of_stack(a, L, ring, wd, col, arcade, pale) {
+  let key = ring + wd + col + arcade; for (const l of L) key += '|' + l[0].id + ',' + l[1] + ',' + l[2] + (l[4] || '');
+  let s = a.pic; if (s && s.key === key) return s;
+  let x0 = 0, y0 = 0, x1 = 1, y1 = 1; for (const [p, x, y] of L) { x0 = Math.min(x0, x - p.ox); y0 = Math.min(y0, y - p.oy); x1 = Math.max(x1, x - p.ox + p.w); y1 = Math.max(y1, y - p.oy + p.h); }
+  x0 -= wd; y0 -= wd; const w = Math.min(512, x1 + wd - x0), h = Math.min(512, y1 + wd - y0);
+  if (!s || s.c.width < w || s.c.height < h) { const c = document.createElement('canvas'); c.width = Math.max(s ? s.c.width : 0, w + 15 & ~15); c.height = Math.max(s ? s.c.height : 0, h + 15 & ~15); s = a.pic = { c, x: c.getContext('2d', { willReadFrequently: true }) }; }
+  s.key = key; s.ox = -x0; s.oy = -y0; s.w = w; s.h = h;
+  for (let y = 0; y < h; y++) of_px.fill(0, y * 512, y * 512 + w);
+  const R = of_c32(ring), I = of_c32(INK), C = of_paint(col, arcade), P = pale && of_paint(col, arcade, 1);
+  for (const [p, x, y, , o] of L) if (o !== 2) of_lay(of_px, 512, p, x - p.ox - x0, y - p.oy - y0, null, o ? I : R, o ? 1 : wd);
+  for (const [p, x, y, , , f] of L) of_lay(of_px, 512, p, x - p.ox - x0, y - p.oy - y0, P && f ? P : C);
+  s.x.putImageData(of_im, 0, 0, 0, 0, w, h);
+  return s;
+}
 // how the cat's pixels meet the screen's: n screen pixels each, and q when he has to be drawn smaller than one to one
 function of_grid(sx) {
   const K = OF_U * sx, n = Math.max(1, Math.round(K)); let q = K / n;
@@ -18590,7 +18646,7 @@ function of_grid(sx) {
   return { n, q };
 }
 const of_name = r => r.pl === 1 && r.team < 2 && G.four ? PCOL2[r.team] : tc(r.team);
-function drawRag(r) { if (orangeOn() && of_ok && !r.xd_limb) of_draw(r); else drawRagClassic(r); }
+function drawRag(r) { if (orangeOn() && of_ok && !r.xd_limb) { const p = r.p; if (isFinite(p.pelvis.x + p.pelvis.y + p.neck.x + p.neck.y)) of_draw(r); } else drawRagClassic(r); }
 function of_draw(r) {
   const M = ctx.getTransform(), kx = Math.hypot(M.a, M.b), { n, q } = of_grid(kx), a = of_anim(r), kind = r.kind, K = OF_KIND[kind], P = r.p, pl = P.pelvis, nk = P.neck, dir = a.dir;
   const flash = r.flashT > G.t, col = of_name(r), team = r.team < 2, arcade = skin() === 'arcade', style = team ? r.team : 2, u = n / kx; // game units to one drawn pixel
@@ -18598,25 +18654,37 @@ function of_draw(r) {
   const B = of_body(kind, a.f, wob), hk = (G.bigHead || r.bigHeadT > G.t) && !r.kin ? 1.75 : 1;
   let hd = a.hd; if (kind === 'big' && (hd === 'happy' || hd === 'laugh')) hd = 'calm';
   const qa = a.qa, ha = B.own ? of_wrap(qa + B.ha) : of_wrap(Math.round(qa * (1 - a.lv) / 15) * 15), sc = K.sc * q;
-  const cat = of_cat(kind, a.f, wob, qa, hd, ha, hk, q, style);
+  const cat = of_cat(kind, a.f, wob, qa, q, style), skull = !B.own || K.hs * hk / K.sc > 1.4 ? of_skull(kind, hd, ha, hk, q) : null;
   // where he goes: on his feet the paws meet the surface, in the air his middle follows the ragdoll's
   const g = a.gy, shift = B.up ? 2 : 7, low = a.low, cy0 = pl.y * .55 + nk.y * .45;
   let X = pl.x - dir * shift * K.sc * g, Y = cy0 + (low - (B.feet - B.c[1]) * sc * u - cy0) * g - a.dy;
   if (r.kin && B.grab) { const [gx, gy] = of_turn((B.grab[0] - B.c[0]) * sc, (B.grab[1] - B.c[1]) * sc, qa); X = (P.hL.x + P.hR.x) / 2 - dir * gx * u; Y = P.hL.y - gy * u - 2; }
   else if (a.car) { X = pl.x; Y = pl.y + 14 * r.s - (B.feet - B.c[1]) * sc * u; }
   else if (a.st === 'climb') X -= dir * 13 * r.s; // paws on the rungs
+  else if (a.st === 'swipe') {
+    // the paw goes where the punch counts: to the fist, or on to whoever it got. Worked out once a swing, so he does not shake
+    if (a.sn !== a.pn) {
+      const w = of_blow(r, .3), f = OF_FRAMES[a.f], [i, j] = of_turn((f.paw[0] - f.c[0]) * sc, (f.paw[1] - f.c[1]) * sc, qa); let tx = nk.x + dir * (w ? w.x + 4 * r.s : 34 * r.s), ty = nk.y;
+      if (w && !w.on) tx -= clamp(w.x + 4 * r.s - w.gap + 5, 0, 26 * K.sc) * dir; // short of a cat it did not hit
+      if (w && w.on) { tx += clamp((w.ax - tx) * dir - 6, -10, 18) * dir; ty = clamp(w.ay, ty - 16, ty + 16); }
+      a.sn = a.pn; a.sx = clamp((tx - dir * i * u - X) * dir, -40 * K.sc, 14 * K.sc); a.sy = clamp(ty - j * u - Y, -9 * K.sc, a.gy ? 0 : 9 * K.sc);
+    }
+    X += a.sx * dir; Y += a.sy;
+  }
   // never through the floor he is over
-  const bottom = Y + (cat.h - cat.oy) * u; if (!a.car && bottom > low + 2) Y -= bottom - low - 2;
+  const at = (p, g = qa) => { const [x, y] = of_turn((p[0] - B.c[0]) * sc, (p[1] - B.c[1]) * sc, g); return [Math.round(x), Math.round(y)]; };
+  // the body turns in steps of 15 degrees; the head goes all the way with him, so it never hops
+  const H = at(B.head, B.own ? qa : qa + clamp(of_wrap(a.na - qa), -9, 9)), foot = Math.max(cat.h - cat.oy, skull ? H[1] + skull.h - skull.oy : 0);
+  const deep = a.car ? 0 : Math.max(0, Y + foot * u - low - 2), slow = 400 * a.dt;
+  a.lift = g > .3 || a.lift == null ? deep : a.lift + clamp(deep - a.lift, -slow, slow); Y -= a.lift; // kicking legs in the air do not shake him
   const sx = Math.round(M.a * X + M.c * Y + M.e); let sy = Math.round(M.b * X + M.d * Y + M.f);
   // squash and stretch, from the paws up
   const sqt = G.t - (r.sqT ?? -9); let qx = 1, qy = 1;
   if (sqt >= 0 && sqt < .4 && !reduceMotion && !r.lost) { const k = clamp((r.sqK || .5) * Math.exp(-sqt * 9) * Math.cos(sqt * 26), -1, 1.2) * (kind === 'fat' ? 1.25 : 1); qx = 1 + .18 * k; qy = 1 - .18 * k; }
   if (G.t - a.flipT < .045) qx *= .62;
-  const foot = cat.h - cat.oy;
   ctx.save();
   const alpha = r.lost ? Math.max(.25, 1 - Math.max(0, r.lostT - 1.2) / 1) : 1;
   ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
-  const at = p => { const [x, y] = of_turn((p[0] - B.c[0]) * sc, (p[1] - B.c[1]) * sc, qa); return [Math.round(x), Math.round(y)]; };
   // speed lines behind a fast cat, claws first
   if (!r.kin && !r.lost && Math.hypot(a.vx, a.vy) > 650 && !r.seat) of_streaks(r, a, X, Y, M, n, K.sc * q, col);
   if (a.bits.length) of_drawBits(a, M, n, q, col, 1); // paw prints under him, loose fur over him
@@ -18624,57 +18692,82 @@ function of_draw(r) {
 
   // everything he wears, as [picture, x, y, in front?]
   const L = [], add = (g, p, ang, s, front) => { if (g) L.push([of_part(g[0], g[1], ang, s), p[0], p[1], front]); };
-  const dino = r.back === 'dinotail', H = at(B.head), hs = K.hs * hk * q, ta = Math.round(of_wrap(a.ta) / 15) * 15;
+  const dino = r.back === 'dinotail', hs = K.hs * hk * q, ta = Math.round(of_wrap(a.ta) / 15) * 15;
   const headAt = (x, y) => { const [i, j] = of_turn(x * hs, y * hs, ha); return [H[0] + Math.round(i), H[1] + Math.round(j)]; };
   let tail = null;
-  if (B.tb) { const p = at(B.tb); tail = of_tail(kind, ta, Math.round(clamp(a.tb, -3, 4)), a.st === 'hit' ? 1 : 0, q, dino); L.push([tail, p[0], p[1], 0]); if (kind === 'monkey' && !dino) add(of_bit('banana'), [p[0] + Math.round(tail.tip[0]), p[1] + Math.round(tail.tip[1])], 0, q, 0); }
+  if (B.tb) { const p = at(B.tb); tail = of_tail(kind, ta, Math.round(clamp(a.tb, -3, 4)), a.st === 'hit' ? 1 : 0, q, dino); L.push([tail, p[0], p[1], 0, 0, 1]); if (kind === 'monkey' && !dino) add(of_bit('banana'), [p[0] + Math.round(tail.tip[0]), p[1] + Math.round(tail.tip[1])], 0, q, 0); }
   const back = r.back && of_back(r, !touchy(r)), bp = at(B.back), ba = of_wrap(Math.round((qa + B.back[2]) / 15) * 15), bs = K.sc * q;
   if (r.back === 'wings' || r.back === 'batwings') { const p = at([B.back[0] + 5, B.back[1] + 1]); add(back, p, ba, bs * .92, 0); }
-  L.push([cat, 0, 0, 1]);
+  L.push([cat, 0, 0, 1, 0, 1]); if (skull) L.push([skull, H[0], H[1], 1, 0, 1]);
   add(back, bp, ba, bs, 1);
   const hat = of_hat(r.hat, col), face = of_face(r.fgear);
   // his face is in a slightly different spot when he looks at us
   const fp = headAt(...(/^(ko|down)/.test(a.f) ? [-6, 2] : /^recoil/.test(a.f) ? [-4, -2] : [0, 0]));
   if (r.pied > G.t) add(of_face('pie'), fp, ha, hs, 1);
   else { if (kind === 'baby' && !r.lost && a.hd !== 'shock' && a.hd !== 'grr') add(of_face('pacifier'), fp, ha, hs, 1); add(face, fp, ha, hs, 1); }
-  add(hat, headAt(.5, 0), ha, hs, 1);
+  add(hat, headAt(...(/^recoil[123]/.test(a.f) ? [-1.5, -5] : [.5, 0])), ha, hs, 1); // a hit lifts his hat, so his eyes still show
   const wp = !r.lost && r.weapon && of_hold(r, a, B, at, headAt, q);
-  if (wp) L.push(wp);
+  if (wp) { wp[4] = 1; L.push(wp); }
 
   // flat on his back on a shell or a rucksack: up he goes, he lies on top of it
   if (a.ko) { let d = 0; for (const [p, , y] of L) d = Math.max(d, y + p.h - p.oy - foot); d = Math.min(d, Math.round(16 * sc)); ctx.translate(0, -d); sy -= d * n; }
   // the outline: team color round everything, ink round the crowd, white when he is hit
   const ring = flash ? '#ffffff' : team ? col : INK, wd = team || flash ? Math.max(1, Math.round(2 * q)) : 1;
-  let layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy), out = null;
-  // fading out: put him together first, so his insides do not show through
-  if (alpha < 1) { out = of_bx2 || (of_bx2 = document.createElement('canvas').getContext('2d')); out.canvas.width = out.canvas.height = 360; layer = (c, dx, dy) => out.drawImage(c, 180 + dx - c.ox, 180 + dy - c.oy); }
-  for (const [p, x, y] of L) if (p !== (wp && wp[0])) layer(of_line(p, ring, wd), x, y);
-  if (wp) layer(of_line(wp[0], INK, 1), wp[1], wp[2]);
-  for (const [p, x, y] of L) layer(of_fill(p, col, arcade), x, y);
-  if (flash) { ctx.globalAlpha = alpha * .5; layer(of_white(cat), 0, 0); ctx.globalAlpha = alpha; }
-  if (out) { ctx.drawImage(out.canvas, -180, -180); layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy); }
-  // the claws
-  const tp = G.t - a.pT, sw = r.weapon && WEAPONS[r.weapon.k];
-  if (tp < .2 && !r.lost && !(sw && (sw.blast || sw.magic || r.weapon.k === 'blower' || r.weapon.k === 'launcher'))) {
-    const mg = r.mega || G.eventMega, c = of_claw(Math.min(3, Math.floor(tp / .05)), !!sw, of_mix(col, '#ffffff', .72)), pw = at(B.paw), s = q * (.75 + K.sc * .3) * (mg ? 1.45 : 1) * (r.def.reach ? 1.2 : 1);
-    const pic = of_part(c[0], c[1], a.pn % 2 && !sw ? 15 : 0, Math.round(s * 10) / 10);
-    layer(of_fill(pic, col, 0), Math.round(pw[0] * .55 + 4 * K.sc * q), pw[1] + Math.round(3 * q));
-    if (mg) { const gl = of_glove(); const p = of_part(gl[0], gl[1], 0, Math.round(K.sc * q * 10) / 10); layer(of_line(p, ring, wd), pw[0] + 2, pw[1]); layer(of_fill(p, col, 0), pw[0] + 2, pw[1]); }
-  }
-  if (r.kin && B.grab) { const p = of_part(...of_bit('claw'), 0, q), [x, y] = at(B.grab); layer(of_fill(p, col, 0), x, y - Math.round(2 * q)); }
+  let top = 0; for (const [p, , y, f] of L) if (f && p !== (wp && wp[0])) top = Math.min(top, y - p.oy);
+  const blow = of_blow(r, .2); if (a.st === 'swipe' && blow && blow.big) { const pw = at(B.paw); add(of_glove(), [pw[0] + 2, pw[1]], 0, Math.round(K.sc * q * 10) / 10, 0); }
+  if (r.kin && B.grab) { const [x, y] = at(B.grab); L.push([of_part(...of_bit('claw'), 0, q), x, y - Math.round(2 * q), 0, 2]); }
+  const pic = of_stack(a, L, ring, wd, col, arcade, flash); ctx.drawImage(pic.c, 0, 0, pic.w, pic.h, -pic.ox, -pic.oy, pic.w, pic.h);
+  const layer = (c, dx, dy) => ctx.drawImage(c, dx - c.ox, dy - c.oy);
   // stars round a knocked-out head
   if (r.lost && a.ko) for (let i = 0; i < 3; i++) { const t = G.t * 5 + i * 2.1, p = of_part(...of_bit('star'), 0, q); layer(of_fill(p, col, 0), H[0] + Math.round(Math.cos(t) * 15 * hs), H[1] - Math.round((14 - Math.sin(t) * 4) * hs)); }
   if (a.bits.length) of_drawBits(a, M, n, q, col, 0);
   ctx.restore();
+  // where he was drawn: his middle and his edges
+  a.cx = X; a.cy = Y; { const f = (p, x, y) => { const l = (dir > 0 ? x - p.ox : p.ox - x - p.w) * u, t = (y - p.oy) * u; return [X + l, Y + t, X + l + p.w * u, Y + t + p.h * u]; }, b = f(cat, 0, 0), h = skull ? f(skull, H[0], H[1]) : b; a.box = [Math.min(b[0], h[0]), Math.min(b[1], h[1]), Math.max(b[2], h[2]), Math.max(b[3], h[3])]; }
   // where the head ended up, for name tags, bubbles and anything a level puts on it
-  let top = -cat.oy; for (const [p, , y, f] of L) if (f && p !== (wp && wp[0])) top = Math.min(top, y - p.oy);
   a.hx = (sx + dir * H[0] * n * qx - M.e) / M.a; a.hy = (sy + H[1] * n - M.f) / M.d; a.top = (sy + top * n - M.f) / M.d; 
   const mo = headAt(9, 8); a.mx = (sx + dir * mo[0] * n * qx - M.e) / M.a; a.my = (sy + mo[1] * n - M.f) / M.d;
   const e = a.tx == null ? 1 : 1 - Math.exp(-a.dt * 16); a.tx = (a.tx || 0) * (1 - e) + (a.hx - pl.x) * e; a.ty = (a.ty || 0) * (1 - e) + (a.top - pl.y) * e;
   if (r.active && !r.lost && playing()) of_arrow(r, a, M, n, q, col);
 }
-let of_bx2 = null;
 const touchy = r => r.touch || r.kin || r.seat;
+// ---- claws that tell the truth ----
+// punch() notes what it did, for the picture only: how far out from the neck it counted, how wide, and who it got
+function of_swung(r, on, hx, hy, R) { const n = r.p.neck; r.swing = { t: G.t, on, f: r.face, x: (hx - n.x) * r.face, y: hy - n.y, R, w: r.weapon ? 1 : 0, big: !!(r.mega || G.eventMega) && !r.weapon, n: r.swing ? r.swing.n + 1 : 0 }; }
+// the swing he is in the middle of, and where on the other cat it landed
+function of_blow(r, d) {
+  const w = r.swing; if (!w || G.t - w.t > d || G.t < w.t) return null;
+  if (w.on && w.ax == null) {
+    const o = w.on, c = o.cat, x0 = r.p.neck.x + w.f * w.x, y0 = r.p.neck.y + w.y, x = c && c.cx != null ? c.cx : o.p.pelvis.x, y = c && c.cx != null ? c.cy : o.p.neck.y, s = OF_KIND[o.kind].sc, k = Math.min(1, 1 / Math.max(.01, Math.hypot((x0 - x) / (24 * s), (y0 - y) / (13 * s))));
+    w.ax = x + (x0 - x) * k; w.ay = y + (y0 - y) * k;
+  } else if (!w.on && w.gap == null) {
+    // the nearest cat in front of him that it did not hit: how far from his neck that cat's picture begins
+    const n = r.p.neck, y = n.y + w.y; w.gap = 1e9;
+    for (const o of rags) { const b = o.team !== r.team && !o.lost && o.cat && o.cat.box; if (b && b[3] > y - w.R && b[1] < y + w.R && (w.f > 0 ? b[2] > n.x : b[0] < n.x)) w.gap = Math.min(w.gap, w.f > 0 ? b[0] - n.x : n.x - b[2]); }
+  }
+  return w;
+}
+const of_steady = (M, x, y) => { const { n, q } = of_grid(Math.hypot(M.a, M.b)); return [n, q, Math.round(M.a * x + M.c * y + M.e), Math.round(M.b * x + M.d * y + M.f)]; };
+function of_claws(g, x, y, f, s, col, ang) {
+  const M = ctx.getTransform(), [n, q, sx, sy] = of_steady(M, x, y), c = of_fill(of_part(g[0], g[1], ang, Math.max(.2, Math.round(s * q * 10) / 10)), col, 0);
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.setTransform(f * n, 0, 0, n, sx, sy); ctx.drawImage(c, -c.ox, -c.oy); ctx.restore();
+}
+// it met nobody: thin lines in the air, drawn under the cats. Their outer edge is as far as that paw could have hit, and they
+// stop short of any cat it did not hit
+function of_swish(r) {
+  const w = of_blow(r, .14); if (!w || w.on || r.lost || r.kin) return;
+  const n = r.p.neck, full = w.x + w.R, y = n.y + w.y, rim = Math.min(full, w.gap - 5);
+  if (rim < full * .45) return;
+  const s = Math.min(w.R / (29 * OF_U), rim / full * w.R / (29 * OF_U)), k = Math.floor(s * 10) / 10;
+  of_claws(of_claw(w.w ? 'mwide' : 'miss', Math.min(3, Math.floor((G.t - w.t) / .036)), of_mix(of_name(r), '#ffffff', .2)), n.x + w.f * (rim - 29 * OF_U * k), y, w.f, k, of_name(r), 0);
+}
+// it landed: big rips right across the other cat, over everything
+function of_rake(r) {
+  const w = of_blow(r, .168); if (!w || !w.on) return;
+  const s = OF_KIND[w.on.kind].sc, t = G.t - w.t;
+  of_claws(of_claw(w.w || w.big ? 'bonk' : 'hit', Math.min(3, Math.floor(t / .042)), of_mix(of_name(r), '#ffffff', .5)), w.ax, w.ay, w.f, clamp(.75 + s * .25, .9, 1.2) * (w.big ? 1.35 : 1), of_name(r), w.n % 2 && !w.w && !w.big ? -30 : 0);
+}
+const of_swings = fn => { if (orangeOn() && of_ok) for (const r of rags) if (r.swing) fn(r); };
 function of_glove() {
   return ['glove', of_vec('glove', 30, 26, 12, 13, c => { c.lineWidth = 1.6; c.strokeStyle = INK; c.fillStyle = '#dc4a41'; c.beginPath(); c.ellipse(3, -1, 11, 9.5, 0, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.ellipse(-1, -8, 4.5, 3.4, -.5, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; roundRect(-11, -5, 6, 11, 2); c.fill(); c.stroke(); c.fillStyle = '#f9b9a6'; c.fillRect(5, -6, 5, 2.4); })];
 }
@@ -18685,7 +18778,7 @@ function of_hold(r, a, B, at, headAt, q) {
   const g = of_weapon(k); if (!g) return null;
   const W = WEAPONS[k], K = OF_KIND[r.kind], s = Math.round((W.size || 42) / 48 * Math.min(1.35, Math.max(.75, K.sc)) * q * 10) / 10, half = g[1].w * .5 * s, tp = G.t - a.pT;
   let p, ang, grip = .62;
-  if (a.st === 'swipe') { const u = clamp(tp / .2, 0, 1); ang = -80 + 125 * Math.min(1, u * 1.5); p = at(B.paw); }
+  if (a.st === 'swipe') { const u = clamp(tp / .2, 0, 1); const w = of_blow(r, .3), on = w && w.on; ang = (on ? -15 : -80) + (on ? 60 : 125) * Math.min(1, u * 1.5); p = at(B.paw); } // on somebody: it is there at once
   else if (OF_GUN[k]) { ang = r.punchT > 0 ? -6 : 0; p = headAt(6, 8); grip = .5; }
   else { ang = -28; p = headAt(8, 5); grip = .55; }
   ang = Math.round((ang + (a.st === 'swipe' ? 0 : a.qa * .5)) / 15) * 15;
@@ -18712,12 +18805,28 @@ function of_drawBits(a, M, n, q, col, prints) {
   for (const b of a.bits) {
     b.t += dt; b.vy += b.g * dt; b.vx *= 1 - 1.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
     if ((b.k === 'print') !== !!prints || b.t > b.life || (b.t > b.life * .7 && Math.floor(b.t * 30) % 2)) continue;
-    const p = of_part(...of_bit(b.k), b.k === 'print' ? 0 : Math.floor(b.t * 8) % 4 * 90, q), c = of_fill(p, col, 0);
+    const p = of_part(...of_bit(b.k), b.k === 'print' ? 0 : Math.floor(b.t * 8) % 4 * 90, q), c = b.k === 'print' ? of_fill(p, col, 0, INK, 1) : of_fill(p, col, 0);
     ctx.setTransform(n, 0, 0, n, Math.round(M.a * b.x + M.e), Math.round(M.d * b.y + M.f));
-    if (b.k === 'print') { const o = of_line(p, INK, 1); ctx.drawImage(o, -o.ox, -o.oy); }
     ctx.drawImage(c, -c.ox, -c.oy);
   }
   if (!prints) a.bits = a.bits.filter(b => b.t < b.life);
+}
+// the usual pictures are made a few at a time while the menu is up, so a level does not start with a hiccup
+function of_warm() {
+  if (!orangeOn()) return;
+  const q = skin() === 'orange' ? 1 : of_grid(scale * pr).q, wd = Math.max(1, Math.round(2 * q)), todo = [], gear = g => g && of_ring(of_part(g[0], g[1], 0, q), wd);
+  const cat = (k, f, a, st) => todo.push(() => of_ring(of_cat(k, f, 0, a, q, st), st > 1 ? 1 : wd));
+  for (const k of WEAPON_KEYS) todo.push(() => of_weapon(k));
+  for (const h of [...HATS, 'bonnet']) for (const t of /^(cap|propeller|beanie|afro)$/.test(h) ? [0, 1] : [0]) for (const n of OF_HATT[h] ? [0, 1, 2, 3] : [0]) todo.push(() => gear(of_hat(h, tc(t), (n + .5) / (h === 'propeller' ? 16 : h === 'halo' ? 2 : 5))));
+  for (const f in OF_FACE) todo.push(() => gear(of_face(f)));
+  for (const b in OF_BACK) if (b !== 'cape' && b !== 'scarf') for (let n = 0; n < (b === 'jetpack' ? 8 : OF_FLAP[b] ? 4 : 1); n++) todo.push(() => of_vec(`back|${b}||${n % 4}|${n >> 2}`, 88, 74, 48, 40, c => OF_BACK[b](c, n % 4, '', n >> 2)));
+  for (const h in OF_HEADS) for (const a of [0, -15, 15]) todo.push(() => of_ring(of_skull('normal', h, a, 1, q), wd));
+  for (const f in OF_FRAMES) for (const st of [0, 1]) cat('normal', f, 0, st);
+  for (const a of [-45, -30, -15, 15]) for (const f of a < 0 ? ['leap', 'leap2', 'float'] : ['reach', 'float']) for (const st of [0, 1]) cat('normal', f, a, st);
+  for (const k of ['big', 'fat', 'monkey', 'baby']) for (const f of ['stand', 'hang0', 'leap', 'reach', 'spring', 'land']) cat(k, f, 0, 2);
+  const later = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 200 }) : setTimeout(f, 30);
+  const go = () => { const t = performance.now(); while (todo.length && performance.now() - t < 3) todo.shift()(); if (todo.length) later(go); };
+  later(go);
 }
 // the little arrow over a fighter you are steering
 function of_arrow(r, a, M, n, q, col) {
@@ -19183,7 +19292,7 @@ function drawFx() {
     ctx.closePath(); ctx.fillStyle = '#fff36b'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
     ctx.restore();
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; of_swings(of_rake);
   for (const b of fx.bolts) {
     // lightning from the sky
     ctx.globalAlpha = 1 - b.t / .35; ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 6; ctx.lineJoin = 'miter';
