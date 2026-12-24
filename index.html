@@ -6552,7 +6552,7 @@ MINIS.push({
     const C = G.xa_castle; if (!C) return;
     if (layer === 'back') {
       // inflatable back wall and towers (the bumpers live inside the towers)
-      const wall = (x, y, w, h, c) => { xa_rrect(x, y, w, h, 14, c); ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let xx = x + 16; xx < x + w - 10; xx += 30) ctx.fillRect(xx, y + 8, 8, h - 16); };
+      const wall = (x, y, w, h, c) => { xa_rrect(x, y, w, h, 14, oTex('tube', c, x, y, w / Math.round(w / 34))); if (ctx === vx) return; ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let xx = x + 16; xx < x + w - 10; xx += 30) ctx.fillRect(xx, y + 8, 8, h - 16); };
       wall(130, 250, 700, 175, '#ffb3d9');
       for (let x = 140; x < 820; x += 60) xa_rrect(x, 224, 40, 34, 8, '#ff8ac4');
       xa_rrect(410, 270, 140, 150, 60, '#9b6bff'); ctx.fillStyle = INK; roundRect(440, 320, 80, 100, 40); ctx.fill();
@@ -7983,7 +7983,8 @@ MINIS.push({
         const y0 = b.y + 17, y1 = G.floorY + 18;
         ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(b.x1 - 38, y0 - 3); ctx.lineTo(b.x2 + 38, y0 - 3); ctx.lineTo(b.x2 + 14, y1); ctx.lineTo(b.x1 - 14, y1); ctx.closePath(); ctx.fill();
         ctx.fillStyle = oTex('ice', '#eaf7ff', b.x1, y0); ctx.beginPath(); ctx.moveTo(b.x1 - 34, y0); ctx.lineTo(b.x2 + 34, y0); ctx.lineTo(b.x2 + 11, y1); ctx.lineTo(b.x1 - 11, y1); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#b7e2ff'; ctx.fillRect(b.x1 - 30, y0 + 10, b.x2 - b.x1 + 60, 6); ctx.fillStyle = 'rgba(159,214,255,.5)'; ctx.fillRect(b.x1 - 20, y0 + 40, b.x2 - b.x1 + 40, 8);
+        if (ctx === vx) { ctx.fillStyle = OP.S[5]; ctx.beginPath(); ctx.moveTo(b.x1 - 34, y0); ctx.lineTo(b.x2 + 34, y0); for (let x = b.x2 + 30, i = 0; x > b.x1 - 30; x -= 9, i++) ctx.lineTo(x, y0 + 9 + oH(i, 7) * 13); ctx.fill(); }
+        else { ctx.fillStyle = '#b7e2ff'; ctx.fillRect(b.x1 - 30, y0 + 10, b.x2 - b.x1 + 60, 6); ctx.fillStyle = 'rgba(159,214,255,.5)'; ctx.fillRect(b.x1 - 20, y0 + 40, b.x2 - b.x1 + 40, 8); }
         if (f.crack > 0) {
           ctx.strokeStyle = INK; ctx.lineWidth = 3; const m = xb_mid(b); ctx.beginPath(); ctx.moveTo(m, y0); ctx.lineTo(m - 8, y0 + 10); ctx.lineTo(m + 6, y0 + 20); ctx.lineTo(m - 4, y1); ctx.stroke();
         }
@@ -9962,9 +9963,9 @@ MINIS.push({
   hazards: [['xc_avalanche', { every: 2.4 }]],
   draw(layer) {
     if (layer !== 'back') return;
-    ctx.beginPath(); ctx.moveTo(-20, GROUND); ctx.lineTo(-20, 540); ctx.lineTo(320, 455); ctx.lineTo(640, 365); ctx.lineTo(980, 260); ctx.lineTo(980, GROUND); ctx.closePath(); xc_fill('#f4f9ff', 3);
-    ctx.fillStyle = 'rgba(143,184,221,.35)'; ctx.beginPath(); ctx.moveTo(-20, GROUND); ctx.lineTo(-20, 556); ctx.lineTo(980, 330); ctx.lineTo(980, GROUND); ctx.closePath(); ctx.fill();
-    for (const [x, y] of [[250, 520], [560, 450], [880, 360]]) { ctx.fillStyle = '#2e6b4a'; for (let k = 0; k < 3; k++) tri(x - 20 + k * 4, y - k * 20, x, y - 44 - k * 20, x + 20 - k * 4, y - k * 20); ctx.fillStyle = '#ffffff'; tri(x - 6, y - 82, x, y - 90, x + 6, y - 82); }
+    ctx.beginPath(); ctx.moveTo(-20, GROUND); ctx.lineTo(-20, 540); ctx.lineTo(320, 455); ctx.lineTo(640, 365); ctx.lineTo(980, 260); ctx.lineTo(980, GROUND); ctx.closePath(); xc_fill(oTex('snow', ctx === vx ? '#ffffff' : '#f4f9ff'), 3);
+    ctx.fillStyle = oTex('snow', 'rgba(143,184,221,.35)'); ctx.beginPath(); ctx.moveTo(-20, GROUND); ctx.lineTo(-20, 556); ctx.lineTo(980, 330); ctx.lineTo(980, GROUND); ctx.closePath(); ctx.fill();
+    for (const [x, y] of [[250, 520], [560, 450], [880, 360]]) { if (ctx === vx) { oFir(x, y, 112); continue; } ctx.fillStyle = '#2e6b4a'; for (let k = 0; k < 3; k++) tri(x - 20 + k * 4, y - k * 20, x, y - 44 - k * 20, x + 20 - k * 4, y - k * 20); ctx.fillStyle = '#ffffff'; tri(x - 6, y - 82, x, y - 90, x + 6, y - 82); }
   },
   cpu(r) {
     const q = r.p.pelvis, b = bedUnder(q.x, q.y) || beds[1];
@@ -12531,9 +12532,10 @@ MINIS.push({
     const S = G.xd_ec; if (!S) return;
     if (layer === 'back') {
       // cave walls, glowing crystals, and the ceiling with its stalactites
-      ctx.fillStyle = oTex('rock', ctx === vx ? OP.V[1] : '#2a2034');
-      ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(0, 0); ctx.lineTo(120, 0); ctx.quadraticCurveTo(60, 260, 110, GROUND); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(W, GROUND); ctx.lineTo(W, 0); ctx.lineTo(W - 120, 0); ctx.quadraticCurveTo(W - 60, 260, W - 110, GROUND); ctx.fill();
+      const e = ctx === vx ? 20 : 0, walls = () => { ctx.fillStyle = oTex('rock', e ? OP.V[1] : '#2a2034');
+      ctx.beginPath(); ctx.moveTo(-e, GROUND); ctx.lineTo(-e, 0); ctx.lineTo(120, 0); ctx.quadraticCurveTo(60, 260, 110, GROUND); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(W + e, GROUND); ctx.lineTo(W + e, 0); ctx.lineTo(W - 120, 0); ctx.quadraticCurveTo(W - 60, 260, W - 110, GROUND); ctx.fill(); };
+      if (e) oStill('echo', walls); else walls();
       for (const [x, y, c] of [[60, 380, '#5fe8ff'], [80, 470, '#ff4fd8'], [900, 330, '#9b6bff'], [880, 460, '#5fe8ff']]) { ctx.globalAlpha = .6 + .3 * Math.sin(G.t * 2 + x); ctx.fillStyle = INK; tri(x - 13, y + 3, x, y - 30, x + 13, y + 3); ctx.fillStyle = c; tri(x - 9, y, x, y - 24, x + 9, y); ctx.globalAlpha = 1; }
       ctx.fillStyle = INK; ctx.fillRect(0, 0, W, 44); ctx.fillStyle = oTex('rock', ctx === vx ? OP.V[2] : '#4a3c52'); ctx.fillRect(0, 0, W, 38);
       for (const s of S.st) {
@@ -13928,7 +13930,7 @@ MINIS.push({
       // the mountain, drawn behind its ledges
       ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(276, 530); ctx.lineTo(408, 150); ctx.lineTo(552, 150); ctx.lineTo(684, 530); ctx.closePath(); ctx.fill();
       ctx.fillStyle = oTex('rock', '#c9a37a'); ctx.beginPath(); ctx.moveTo(284, 530); ctx.lineTo(412, 156); ctx.lineTo(548, 156); ctx.lineTo(676, 530); ctx.closePath(); ctx.fill();
-      if (ctx === vx) { ctx.fillStyle = 'rgba(58,45,109,.34)'; ctx.beginPath(); ctx.moveTo(500, 156); for (let i = 1; i < 12; i++) ctx.lineTo(500 + i * 6 + (i % 2 ? 14 : -10), 156 + i * 34); ctx.lineTo(676, 530); ctx.lineTo(548, 156); ctx.fill(); }
+      if (ctx === vx) { ctx.fillStyle = 'rgba(76,51,56,.36)'; ctx.beginPath(); ctx.moveTo(500, 156); for (let i = 1; i < 12; i++) ctx.lineTo(500 + i * 6 + (i % 2 ? 14 : -10), 156 + i * 34); ctx.lineTo(676, 530); ctx.lineTo(548, 156); ctx.fill(); }
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(412, 156); ctx.lineTo(548, 156); ctx.lineTo(575, 232); ctx.lineTo(540, 214); ctx.lineTo(505, 236); ctx.lineTo(470, 210); ctx.lineTo(430, 232); ctx.lineTo(386, 228); ctx.closePath(); ctx.fill();
       for (const L of C.ledges) if (L.type !== 'ground') drawLedge(L);
       yb_text('KING OF THE HILL', 480, 214, 17, S && S.king != null ? tc(S.king) : '#ffc928');
@@ -17833,6 +17835,7 @@ function drawClouds(n = 5) {
   for (const c of clouds.slice(0, n)) drawCloud(((c[0] + G.t * 8 * c[2]) % (W + 260)) - 130, c[1], c[2] * .8);
 }
 function drawSun(x, y, r) {
+  if (ctx === vx) return oSun(x, y, r);
   ctx.save(); ctx.translate(x, y); ctx.rotate(G.t * .2);
   ctx.fillStyle = 'rgba(255,224,102,.35)';
   for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(-6, r + 4); ctx.lineTo(6, r + 4); ctx.lineTo(0, r + 26); ctx.fill(); }
@@ -18310,7 +18313,6 @@ function oDarken(c, col) {
 // moving things are drawn each frame.
 const OQ = Object.fromEntries(Object.entries(OP).map(([k, r]) => [k, r.map(oC)]));
 const oMix = (a, b, t) => { const m = s => Math.round(((a >>> s) & 255) * (1 - t) + ((b >>> s) & 255) * t) << s; return (0xff000000 | m(0) | m(8) | m(16)) >>> 0; };
-const oCss = c => `rgb(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255})`;
 const OB4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const oH = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // smooth noise, 0 to 1
@@ -18458,7 +18460,6 @@ function oCloudArt(w, seed, C) {
 }
 // ---- scenes ----
 let oScene = null;
-const oDay = c => lum(c) > 150;
 // everything a scene painter needs: X and Y turn game units into this window's pixels
 function oKit() {
   const race = G.eng === ENG.race, w = OW.w * (race ? 2 : 1), h = OW.h, k = OW.k; // races scroll a long way, so their scenes are two screens wide
@@ -18899,7 +18900,6 @@ function oRoom(S, o) {
   if (o.dress) o.dress(P); S.add(P, 0, 1);
   const F = new OPaint(S.w, S.h); (OGR[o.floor || 'wood'])(S, F, o.fc || [oMix(K[1], V[1], .4), oMix(K[2], V[1], .3), oMix(K[3], V[2], .3), oMix(K[4], V[3], .25), K[5]]); S.add(F, 0, 1);
 }
-const OBOOKS = [oMix(OQ.K[7], OQ.K[8], .5)];
 OSCENE.gym = S => {
   const { K, V, T, B, P: PK, S: N, Y: YL } = OQ;
   oRoom(S, { wall: P => { const C = [oMix(T[3], T[4], .5), oMix(T[4], T[5], .35), oMix(T[4], T[5], .6)]; oPaper(P, S, C, ['paw', 'yarn'], 0, S.Y(330), 34); }, dado: [326, [K[3], K[4], oMix(K[5], K[6], .6), oMix(K[6], K[7], .5), K[7]], 9], floor: 'wood', fc: [K[3], K[4], oMix(K[5], K[4], .3), K[5], K[7]], dress: P => {
@@ -19468,8 +19468,9 @@ function oCloud(x, y, s) {
 // ---- the big props of single levels, painted ---- each stands exactly where the plain one stands
 // leaves in the shape of a list of circles (game units). o: deep = how dark it gets away from the light, bloom = flowers
 function oLeaves(pts, o = {}) {
-  oPx((X, Y, z, k) => {
-    const m = 4, x0 = Math.max(-m, X(Math.min(...pts.map(q => q[0] - q[2]))) - m), x1 = Math.min(OW.w + m, X(Math.max(...pts.map(q => q[0] + q[2]))) + m), y0 = Math.max(-m, Y(Math.min(...pts.map(q => q[1] - q[2]))) - m), y1 = Math.min(OW.h + m, Y(Math.max(...pts.map(q => q[1] + q[2]))) + m), w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
+  oPx((X1, Y1, z, k) => {
+    // the same picture while the screen shakes, just moved along
+    const dx = X1(0) - OW.ox, dy = Y1(0) - OW.oy, X = v => X1(v) - dx, Y = v => Y1(v) - dy, m = 4 + z(24), x0 = Math.max(-m, X(Math.min(...pts.map(q => q[0] - q[2]))) - m), x1 = Math.min(OW.w + m, X(Math.max(...pts.map(q => q[0] + q[2]))) + m), y0 = Math.max(-m, Y(Math.min(...pts.map(q => q[1] - q[2]))) - m), y1 = Math.min(OW.h + m, Y(Math.max(...pts.map(q => q[1] + q[2]))) + m), w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
     const im = oKeep(`leaves${w}|${h}|${x0 - X(0)}|${y0 - Y(0)}`, () => {
       const P = new OPaint(w, h, true), { G, T, P: PK } = OQ, C = [oMix(G[0], T[0], .4), G[0], G[1], G[2], G[3], G[4]], q = pts.map(([x, y, r]) => [X(x) - x0, Y(y) - y0, r * k]), S0 = X(0) - x0, step = 13, puffs = [];
       const inside = (x, y, g) => q.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < (r + g) ** 2);
@@ -19485,7 +19486,7 @@ function oLeaves(pts, o = {}) {
       if (o.bloom) for (let i = 0; i < w * h / 1500; i++) { const x = Math.floor(oH(i, 3, 9) * w), y = Math.floor(oH(i, 4, 9) * h); if (!inside(x, y, -5)) continue; P.r(x - 2, y - 1, 5, 4, C[0]); P.r(x - 1, y - 2, 3, 6, C[0]); for (const [a, b] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) P.s(x + a, y + b, PK[3]); for (const [a, b] of [[-1, 1], [1, 1]]) P.s(x + a, y + b, PK[1]); P.s(x, y, OQ.Y[2]); }
       return P.out();
     });
-    ctx.drawImage(im, x0, y0);
+    ctx.drawImage(im, x0 + dx, y0 + dy);
   });
 }
 // the treetops over Jungle Vines: up to the top of the window, with loose strands at the edge
@@ -19504,23 +19505,46 @@ function oHedge(b, floor) {
 }
 // Painted surfaces for flat shapes: use oTex(kind, color) where a shape would get a plain color. The shape stays the game's own,
 // and so does the color in the other looks. x, y: the place the picture belongs to, when the shape moves.
-function oTex(kind, col, x = 0, y = 0) {
+function oTex(kind, col, x = 0, y = 0, per = 30) {
   if (ctx !== vx) return col;
-  const c = oKeep(`tex${kind}${col}`, () => {
-    const Z = kind === 'ice' ? 160 : 96, P = new OPaint(Z, Z), [a, b, c, d, e] = oRamp(col).map(oC), M = oMix;
+  const c = oKeep(`tex${kind}${col}${per}|${OW.k}`, () => {
+    if (kind === 'tube' || kind === 'snow') {
+      const tube = kind === 'tube', w = tube ? oZ(per) : 192, h = 96, P = new OPaint(w, h), r = oRamp(col).map(oC), { B, S: N } = OQ, C = tube ? r : [B[4], B[5], oMix(B[5], B[6], .5), B[6], N[5]], A = Math.PI * 2;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const u = x / w, v = y / h, d = (OB4[(y & 3) * 4 + (x & 3)] - .5) * .5;
+        // tube: a row of air-filled tubes with a seam between. snow: long wind drifts
+        if (tube) P.s(x, y, r[x === 0 ? 0 : clamp(Math.floor(3.9 - Math.abs(u - .32) * 3.6 + (u > .2 && u < .34 ? 1 : 0) + d), 1, 4)]);
+        else P.s(x, y, C[clamp(Math.floor((col === '#ffffff' ? 3.6 : 1.9) + Math.sin(A * (3 * v + .5 * Math.sin(A * (u + .2)))) * .8 + Math.sin(A * (5 * v - u + .3 * Math.sin(A * 2 * u))) * .6 + d), 0, 4)]);
+      }
+      return P.out();
+    }
+    const hay = kind === 'hay', ice = kind === 'ice', Z = hay ? 96 : 192, P = new OPaint(Z, Z), r = oRamp(col).map(oC), { B, S: N } = OQ, C = ice ? [B[4], B[5], oMix(B[5], B[6], .5), B[6], N[5]] : r, nx = ice ? 4 : 6, ny = ice ? 5 : 10, cw = Z / nx, ch = Z / ny;
     for (let y = 0; y < Z; y++) for (let x = 0; x < Z; x++) {
-      const w = (u, v, s) => { const X = u * Z, f = x / Z, g = y / Z, q = (i, j) => oN(f * u + i * u, g * v + j * v, s); return q(0, 0) * (1 - f) * (1 - g) + q(-1, 0) * f * (1 - g) + q(0, -1) * (1 - f) * g + q(-1, -1) * f * g; }; // noise that meets itself at the edges
-      let q = c;
-      if (kind === 'ice') { const u = x + (y >> 1), v = x * 2 + 480 - y, f = (Math.floor(u / 40) * 2 + Math.floor(v / 80) * 3) % 5; q = [OQ.B[6], OQ.S[5], M(OQ.B[5], OQ.B[6], .5), OQ.B[6], OQ.B[5]][f]; if (u % 40 === 0 || v % 80 < 2) q = OQ.S[5]; else if (u % 40 === 1 && y % 80 < 50) q = OQ.B[5]; if (oH(x >> 1, y >> 1, 4) > .995) q = OQ.B[4]; }
-      else if (kind === 'rock') { const r = Math.floor((y + w(4, 6, 2) * 16) / 12), n = w(12, 16, 4); q = n > .62 ? d : n < .36 ? b : c; if ((y + Math.floor(w(4, 6, 2) * 16)) % 12 === 0) q = r & 1 ? b : a; }
-      else if (kind === 'hay') { const n = oH(x + (y >> 3), y >> 2, 3), g = (x * 2 + Math.floor(y / 6) * 5 + (oH(y >> 2, x >> 3) * 5 | 0)) % 9; q = g < 2 ? b : g === 4 ? d : n > .86 ? e : n < .1 ? a : c; }
-      P.s(x, y, q);
+      if (hay) { const n = oH(x + (y >> 3), y >> 2, 3), g = (x * 2 + Math.floor(y / 6) * 5 + (oH(y >> 2, x >> 3) * 5 | 0)) % 9; P.s(x, y, g < 2 ? r[1] : g === 4 ? r[3] : n > .86 ? r[4] : n < .1 ? r[0] : r[2]); continue; }
+      // chipped stone: the nearest of a scatter of points owns the pixel, and each chip is lit from the upper left
+      let d1 = 1e9, d2 = 1e9, u = 0, id = 0; const i0 = Math.floor(x / cw), j0 = Math.floor(y / ch);
+      for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const q = (i + nx) % nx, t = (j + ny) % ny, dx = x - (i + .1 + oH(q, t, 3) * .8) * cw, dy = y - (j + .1 + oH(q, t, 4) * .8) * ch, d = Math.hypot(dx / cw, dy / ch); if (d < d1) { d2 = d1; d1 = d; u = dx / cw + dy / ch; id = oH(q, t, 5); } else if (d < d2) d2 = d; }
+      const e = d2 - d1, v = 2.35 - u * 1.5 + (id - .5) * 1.5 + (OB4[(y & 3) * 4 + (x & 3)] - .5) * .3;
+      P.s(x, y, C[e < .05 ? (ice ? 4 : u > 0 ? 0 : 1) : e < .11 && u < 0 ? 4 : clamp(Math.floor(v), ice ? 0 : 1, ice ? 4 : 3)]);
     }
     return P.out();
   }), p = c.pat || (c.pat = vx.createPattern(c, 'repeat'));
   // one pixel of the picture on one pixel of the screen, whatever the zoom
   p.setTransform(new DOMMatrix([1 / OM.a, 0, 0, 1 / OM.d, (Math.round(OM.a * x + OM.e) - OM.e) / OM.a, (Math.round(OM.d * y + OM.f) - OM.f) / OM.d])); return p;
 }
+// a round sun with a soft glow, for the levels that hang their own
+function oSun(x, y, r) {
+  oPx((X, Y, z) => {
+    const q = z(r), g = Math.round(q * 1.75), im = oKeep(`sun${q}`, () => {
+      const P = new OPaint(g * 2, g * 2), { Y: C, P: K } = OQ;
+      for (let j = 0; j < g * 2; j++) for (let i = 0; i < g * 2; i++) { const d = Math.hypot(i + .5 - g, j + .5 - g) / q, o = OB4[(j & 3) * 4 + (i & 3)]; if (d > 1 && (1.75 - d) / .75 * .5 > o) P.s(i, j, C[4] || C[3]); }
+      P.ball(g, g, q, q, [C[2], C[3], C[3], OQ.S[5]], { dither: .3 }); return P.out();
+    });
+    ctx.drawImage(im, X(x) - g, Y(y) - g);
+  });
+}
+// a snowy pine standing at x, y
+function oFir(x, y, h) { oPx((X, Y) => { const H = oZ(h), im = oKeep(`fir${H}`, () => { const P = new OPaint(H, H + 4), { T, B, S: N } = OQ; oPine(P, H >> 1, H + 2, h, T.slice(0, 4), { snow: [B[5], N[5]] }); return P.out(); }); ctx.drawImage(im, X(x) - (H >> 1), Y(y) - H); }); }
 // a crocodile, mouth to the right. bite: 0 shut to 1 wide open
 function oCroc(x, y, d, bite) {
   const L = oZ(92), h = oZ(17), b = Math.round(bite * 3), im = oKeep(`croc${L}|${b}|${d}`, () => {
